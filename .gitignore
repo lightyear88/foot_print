@@ -1,0 +1,65 @@
+# ============================================================
+# 履痕 TrailMark —— .gitignore
+# ============================================================
+
+# ---------- 依赖 ----------
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# ---------- 构建产物 ----------
+target/
+dist/
+build/
+*.tsbuildinfo
+*.jar
+*.war
+
+# ---------- 本地密钥与凭据（绝不提交） ----------
+backend-java/src/main/resources/application-local.yml
+backend-java/src/main/resources/application-local.properties
+.env
+.env.*
+!.env.example
+
+# ---------- 运行时数据 ----------
+# 照片等用户上传内容不进版本库，需要时用 mysqldump / 文件备份另存
+backend-java/uploads/
+legacy/backend-python/uploads/
+
+# ---------- 本地数据库 ----------
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# ---------- 回归验证产物 ----------
+_ui_shots/
+_dock_shots/
+*_shots/
+scripts/verify-*.log
+
+# ---------- 日志 ----------
+*.log
+logs/
+
+# ---------- 编辑器与 IDE ----------
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.settings/
+.classpath
+.project
+
+# ---------- 操作系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 工具目录 ----------
+# .workbuddy/ 是本项目的 AI 协作上下文，属于本地数据
+.workbuddy/

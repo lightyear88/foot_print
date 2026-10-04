@@ -1,0 +1,25 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# 本地数据库凭据：绝不提交
+application-local.yml
+application-local.properties
+
+# 运行时产物
+uploads/
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

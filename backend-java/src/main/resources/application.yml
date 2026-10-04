@@ -1,0 +1,89 @@
+server:
+  port: 8000
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: footprint-backend
+  # 本地数据库凭据放在 application-local.yml（已加入 .gitignore），缺失时静默跳过
+  config:
+    import: optional:classpath:application-local.yml
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/footprint?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      pool-name: FootprintHikariPool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 50MB
+  jackson:
+    # 前端全部按 snake_case 读取字段，必须全局开启
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+      fail-on-empty-beans: false
+    deserialization:
+      fail-on-unknown-properties: false
+  web:
+    resources:
+      # 关闭默认静态资源映射，改由 WebMvcConfig 统一接管（SPA fallback）
+      add-mappings: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      table-underline: true
+  type-aliases-package: com.trailmark.footprint.entity
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+app:
+  jwt:
+    # 生产环境务必通过 SECRET_KEY 覆盖。默认值仅供本地开发，
+    # 公开部署前不改的话任何人都能伪造 token。
+    secret: ${SECRET_KEY:footprint-dev-only-change-in-production}
+    algorithm: HS256
+    expire-minutes: 10080          # 7 天
+  upload:
+    dir: ${UPLOAD_DIR:./uploads/photos}
+    max-size: 10485760             # 10 MB
+    allowed-types:
+      - image/jpeg
+      - image/png
+      - image/webp
+      - image/gif
+  amap:
+    # 高德 Web 服务 key。仓库里不提供默认值 —— 请通过 AMAP_KEY 环境变量注入，
+    # 或写进 application-local.yml（该文件已 gitignore）。
+    # 未配置时 /api/search/places 会返回 503 并提示配置方式，不影响其它功能。
+    key: ${AMAP_KEY:}
+    search-url: https://restapi.amap.com/v3/place/text
+    timeout-ms: 8000
+    cache-ttl-seconds: 3600        # 命中结果的缓存时长
+    cache-empty-ttl-seconds: 60    # 空结果的缓存时长
+  # 前端构建产物目录，用于生产模式单端口托管
+  frontend-dist: ${FRONTEND_DIST:../frontend/dist}
+  cluster-radius: 50
+  page-size: 20
+
+logging:
+  level:
+    root: INFO
+    com.trailmark.footprint: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

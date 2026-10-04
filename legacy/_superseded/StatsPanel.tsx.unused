@@ -1,0 +1,301 @@
+import { useMemo } from 'react';
+import ReactECharts from 'echarts-for-react';
+import { MapPin, Building2, Map, TrendingUp, Tag, Hash } from 'lucide-react';
+import { trimCity, trimProvince } from '../lib/categories';
+
+interface Props {
+  markers: any[];
+  regions: any[];
+}
+
+const COLORS = ['#6366f1', '#f59e0b', '#10b981', '#3b82f6', '#f43f5e', '#8b5cf6', '#0ea5e9', '#84cc16', '#ec4899', '#06b6d4'];
+
+export default function StatsPanel({ markers, regions }: Props) {
+  // ========== 从 markers 统计省/市（去重） ==========
+  const { provinceCount, cityCount, provinceList, cityList } = useMemo(() => {
+    const provinceSet = new Set<string>();
+    const citySet = new Set<string>();
+    markers.forEach((m: any) => {
+      if (m.province) provinceSet.add(m.province);
+      if (m.city) citySet.add(m.city);
+    });
+    return {
+      provinceCount: provinceSet.size,
+      cityCount: citySet.size,
+      provinceList: Array.from(provinceSet),
+      cityList: Array.from(citySet),
+    };
+  }, [markers]);
+
+  // ========== 按省份统计标记数量（用于图表） ==========
+  const provinceData = useMemo(() => {
+    const map: Record<string, number> = {};
+    markers.forEach((m: any) => {
+      const key = m.province || '未知';
+      map[key] = (map[key] || 0) + 1;
+    });
+    return Object.entries(map)
+      .filter(([, v]) => v >= 1)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 10); // top 10
+  }, [markers]);
+
+  // ========== 按年份统计 ==========
+  const yearData = useMemo(() => {
+    const map: Record<string, number> = {};
+    markers.forEach((m: any) => {
+      if (m.visit_date && m.visit_date.length >= 4) {
+        const year = m.visit_date.slice(0, 4);
+        map[year] = (map[year] || 0) + 1;
+      }
+    });
+    return Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
+  }, [markers]);
+
+  // ========== 按标签统计 ==========
+  const tagData = useMemo(() => {
+    const map: Record<string, number> = {};
+    markers.forEach((m: any) => {
+      (m.tags || []).forEach((t: string) => {
+        map[t] = (map[t] || 0) + 1;
+      });
+    });
+    return Object.entries(map).sort(([, a], [, b]) => b - a);
+  }, [markers]);
+
+  // ========== 年度柱状图 ==========
+  const barOption = useMemo(() => ({
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(255,255,255,0.95)',
+      borderColor: '#e5e7eb',
+      borderWidth: 1,
+      textStyle: { color: '#374151', fontSize: 12 },
+      boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+    },
+    grid: { left: 10, right: 20, top: 10, bottom: 20 },
+    xAxis: {
+      type: 'category',
+      data: yearData.map(([y]) => y),
+      axisLine: { lineStyle: { color: '#e5e7eb' } },
+      axisTick: { show: false },
+      axisLabel: { fontSize: 11, color: '#9ca3af' },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: '#f3f4f6', type: 'dashed' } },
+      axisLabel: { fontSize: 11, color: '#9ca3af' },
+    },
+    series: [{
+      data: yearData.map(([, v]) => ({
+        value: v,
+        itemStyle: {
+          borderRadius: [6, 6, 0, 0],
+          color: {
+            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [
+              { offset: 0, color: '#818cf8' },
+              { offset: 1, color: '#6366f1' },
+            ],
+          },
+        },
+      })),
+      type: 'bar',
+      barWidth: 22,
+      emphasis: {
+        itemStyle: { color: '#4f46e5' },
+      },
+    }],
+  }), [yearData]);
+
+  // ========== 省份水平柱状图 ==========
+  const provinceBarOption = useMemo(() => ({
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(255,255,255,0.95)',
+      borderColor: '#e5e7eb',
+      borderWidth: 1,
+      textStyle: { color: '#374151', fontSize: 12 },
+    },
+    grid: { left: 10, right: 30, top: 5, bottom: 0, containLabel: true },
+    xAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: '#f3f4f6', type: 'dashed' } },
+      axisLabel: { fontSize: 10, color: '#9ca3af' },
+    },
+    yAxis: {
+      type: 'category',
+      data: provinceData.map(([name]) => trimProvince(name)).reverse(),
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { fontSize: 11, color: '#6b7280' },
+      inverse: true,
+    },
+    series: [{
+      data: provinceData.map(([, v], i) => ({
+        value: v,
+        itemStyle: {
+          borderRadius: [0, 6, 6, 0],
+          color: COLORS[i % COLORS.length],
+        },
+      })).reverse(),
+      type: 'bar',
+      barWidth: 16,
+      barGap: '30%',
+    }],
+  }), [provinceData]);
+
+  // ========== 标签饼图 ==========
+  const pieOption = useMemo(() => ({
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(255,255,255,0.95)',
+      borderColor: '#e5e7eb',
+      textStyle: { color: '#374151', fontSize: 12 },
+    },
+    series: [{
+      type: 'pie',
+      radius: ['50%', '78%'],
+      center: ['50%', '50%'],
+      avoidLabelOverlap: false,
+      itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 3 },
+      label: {
+        show: true,
+        position: 'outside',
+        formatter: '{b}\n{d}%',
+        fontSize: 10,
+        color: '#6b7280',
+      },
+      labelLine: { length: 18, length2: 12, lineStyle: { color: '#d1d5db' } },
+      data: tagData.slice(0, 8).map(([name, value], i) => ({
+        name, value,
+        itemStyle: { color: COLORS[i % COLORS.length] },
+      })),
+    }],
+  }), [tagData]);
+
+  if (markers.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gray-50 flex items-center justify-center">
+          <MapPin className="w-8 h-8 text-gray-300" />
+        </div>
+        <p className="text-sm text-gray-400 font-medium">暂无足迹数据</p>
+        <p className="text-xs text-gray-300 mt-1">添加标记点后，这里将展示统计信息</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 text-sm">
+      {/* ===== 概览卡片 ===== */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <StatCard
+          icon={<Map className="w-4 h-4" />}
+          label="省份"
+          value={provinceCount}
+          color="indigo"
+        />
+        <StatCard
+          icon={<Building2 className="w-4 h-4" />}
+          label="城市"
+          value={cityCount}
+          color="amber"
+        />
+        <StatCard
+          icon={<MapPin className="w-4 h-4" />}
+          label="标记"
+          value={markers.length}
+          color="emerald"
+        />
+      </div>
+
+      {/* ===== 省份/城市列表 ===== */}
+      {(provinceList.length > 0 || cityList.length > 0) && (
+        <div className="bg-white rounded-2xl border border-gray-100 p-3.5">
+          <h4 className="flex items-center gap-1.5 text-xs font-medium text-gray-500 mb-2.5">
+            <TrendingUp className="w-3.5 h-3.5" />足迹分布
+          </h4>
+          {provinceList.length > 0 && (
+            <div className="mb-2">
+              <div className="flex flex-wrap gap-1">
+                {provinceList.map(p => (
+                  <span key={p} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-[11px] text-indigo-600 font-medium">
+                    {trimProvince(p)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {cityList.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {cityList.slice(0, 12).map(c => (
+                <span key={c} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-[11px] text-amber-600 font-medium">
+                  {trimCity(c)}
+                </span>
+              ))}
+              {cityList.length > 12 && (
+                <span className="inline-flex items-center px-2 py-1 rounded-lg bg-gray-50 text-[11px] text-gray-400">
+                  +{cityList.length - 12}个
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===== 省份 TOP10 水平柱状图 ===== */}
+      {provinceData.length > 0 && (
+        <div className="bg-white rounded-2xl border border-gray-100 p-3.5">
+          <h4 className="flex items-center gap-1.5 text-xs font-medium text-gray-500 mb-1">
+            <Hash className="w-3.5 h-3.5" />省份 TOP{provinceData.length}
+          </h4>
+          <div className="bg-white">
+            <ReactECharts option={provinceBarOption} style={{ height: Math.max(120, provinceData.length * 28) }} />
+          </div>
+        </div>
+      )}
+
+      {/* ===== 年度柱状图 ===== */}
+      {yearData.length > 0 && (
+        <div className="bg-white rounded-2xl border border-gray-100 p-3.5">
+          <h4 className="flex items-center gap-1.5 text-xs font-medium text-gray-500 mb-1">年度分布</h4>
+          <ReactECharts option={barOption} style={{ height: 160 }} />
+        </div>
+      )}
+
+      {/* ===== 标签饼图 ===== */}
+      {tagData.length > 0 && (
+        <div className="bg-white rounded-2xl border border-gray-100 p-3.5">
+          <h4 className="flex items-center gap-1.5 text-xs font-medium text-gray-500 mb-1">
+            <Tag className="w-3.5 h-3.5" />标签分布
+          </h4>
+          <ReactECharts option={pieOption} style={{ height: 220 }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===== 统计卡片子组件 =====
+function StatCard({ icon, label, value, color }: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  color: 'indigo' | 'amber' | 'emerald';
+}) {
+  const colorMap = {
+    indigo: { bg: 'bg-indigo-50', icon: 'text-indigo-500', text: 'text-indigo-700', label: 'text-indigo-400' },
+    amber:  { bg: 'bg-amber-50',  icon: 'text-amber-500',  text: 'text-amber-700',  label: 'text-amber-400' },
+    emerald:{ bg: 'bg-emerald-50',icon: 'text-emerald-500',text: 'text-emerald-700',label: 'text-emerald-400' },
+  };
+  const c = colorMap[color];
+
+  return (
+    <div className={`${c.bg} rounded-2xl p-3.5 text-center transition-all hover:scale-105 hover:shadow-sm`}>
+      <div className={`flex justify-center mb-1.5 ${c.icon}`}>{icon}</div>
+      <div className={`text-2xl font-bold ${c.text}`}>{value}</div>
+      <div className={`text-[11px] font-medium ${c.label} mt-0.5`}>{label}</div>
+    </div>
+  );
+}
