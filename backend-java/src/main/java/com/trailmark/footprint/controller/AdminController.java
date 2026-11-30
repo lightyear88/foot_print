@@ -1,18 +1,23 @@
 package com.trailmark.footprint.controller;
 
 import com.trailmark.footprint.dto.AdminDtos.ConfigUpdateRequest;
+import com.trailmark.footprint.dto.AdminDtos.CreateUserRequest;
 import com.trailmark.footprint.dto.AdminDtos.OperationLogResponse;
+import com.trailmark.footprint.dto.AdminDtos.TransferDataRequest;
+import com.trailmark.footprint.dto.AdminDtos.TransferDataResponse;
 import com.trailmark.footprint.dto.AuthDtos.UserResponse;
 import com.trailmark.footprint.dto.CommonDtos.MessageResponse;
 import com.trailmark.footprint.dto.CommonDtos.PagedResponse;
 import com.trailmark.footprint.security.LoginUser;
 import com.trailmark.footprint.service.AdminService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,6 +50,19 @@ public class AdminController {
     @PutMapping("/users/{userId}/toggle-active")
     public MessageResponse toggleActive(@PathVariable Long userId) {
         return new MessageResponse(adminService.toggleActive(userId));
+    }
+
+    /** 管理员直接建号（不需要走公开注册） */
+    @PostMapping("/users")
+    public UserResponse createUser(@Valid @RequestBody CreateUserRequest request) {
+        return adminService.createUser(request);
+    }
+
+    /** 把 source_user_id 账号的足迹导入 / 转移给 path 上的目标用户 */
+    @PostMapping("/users/{targetId}/transfer-data")
+    public TransferDataResponse transferData(@PathVariable Long targetId,
+                                             @Valid @RequestBody TransferDataRequest request) {
+        return adminService.transferData(request.sourceUserId(), targetId, request.mode());
     }
 
     @PutMapping("/users/{userId}/toggle-admin")
