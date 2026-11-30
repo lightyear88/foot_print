@@ -71,6 +71,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/search/places").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/photos/file/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/geo/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         // 其余为前端静态资源与 SPA 路由
                         .anyRequest().permitAll()

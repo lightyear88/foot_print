@@ -13,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -112,6 +113,18 @@ public class GlobalExceptionHandler {
     public void handleClientAbort(ClientAbortException ex) {
         // 客户端已经走了，写响应没有意义；返回 void 即视为已处理，不再向上传播
         log.debug("客户端提前断开连接：{}", ex.getMessage());
+    }
+
+    /**
+     * 异步请求的响应流已不可写（同样属于客户端提前断开）。
+     *
+     * <p>Spring 6 在异步分派里会把 ClientAbortException 包成
+     * {@link AsyncRequestNotUsableException}，不单独处理仍会落到兜底分支打出 ERROR。
+     * 典型场景：地图切页时中断了正在下载的行政区边界 JSON。
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleAsyncAbort(AsyncRequestNotUsableException ex) {
+        log.debug("异步响应写入被中断：{}", ex.getMessage());
     }
 
     /** 兜底 */

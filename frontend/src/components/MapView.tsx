@@ -60,14 +60,34 @@ export const BASE_MAPS: Record<string, { name: string; url: string; attribution:
 // ===== GeoJSON 缓存 =====
 let chinaGeoJSON: any = null;
 const cityGeoJSONCache: Map<string, any> = new Map();
-const provincePolygons: Map<string, { coords: number[][]; adcode: string }> = new Map();
+const provincePolygons: Map<string, { rings: number[][][]; adcode: string }> = new Map();
 
+/** 把 Polygon / MultiPolygon 拍平成「外环列表」，每个元素是一条环 */
 function extractPolygon(feature: any): number[][][] | null {
   const g = feature?.geometry;
   if (!g) return null;
   if (g.type === 'Polygon') return g.coordinates;
   if (g.type === 'MultiPolygon') return g.coordinates.flat();
   return null;
+}
+
+/** 命中任意一条环就算在该行政区内（沿海岛屿常拆成多个多边形） */
+function containsPoint(rings: number[][][], lng: number, lat: number): boolean {
+  return rings.some(ring => pointInPolygon([lng, lat], ring));
+}
+
+/** 所有环合并后的包围盒；用于快速排除明显不在范围内的标记 */
+function boundsOf(rings: number[][][]): [number, number, number, number] {
+  let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  for (const ring of rings) {
+    for (const p of ring) {
+      if (p[0] < minLng) minLng = p[0];
+      if (p[0] > maxLng) maxLng = p[0];
+      if (p[1] < minLat) minLat = p[1];
+      if (p[1] > maxLat) maxLat = p[1];
+    }
+  }
+  return [minLng, maxLng, minLat, maxLat];
 }
 
 function pointInPolygon([px, py]: [number, number], ring: number[][]): boolean {
@@ -92,9 +112,14 @@ async function loadJSON(url: string): Promise<any> {
   try { const r = await fetch(url); return r.ok ? r.json() : null; } catch { return null; }
 }
 
+/**
+ * 行政区边界统一走自己的后端代理。
+ * 浏览器直连 geo.datav.aliyun.com 会 403（对方按来源拦截），
+ * 代理层同时做了进程内缓存与 7 天浏览器缓存。
+ */
 async function loadCityGeoJSON(adcode: string): Promise<any> {
   if (cityGeoJSONCache.has(adcode)) return cityGeoJSONCache.get(adcode);
-  const data = await loadJSON(`https://geo.datav.aliyun.com/areas_v3/bound/${adcode}_full.json`);
+  const data = await loadJSON(`/api/geo/${adcode}`);
   if (data) cityGeoJSONCache.set(adcode, data);
   return data;
 }
@@ -110,6 +135,8 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [geometryVersion, setGeometryVersion] = useState(0);
+  /** 图层刷新序号：异步加载期间又被触发时，旧请求的结果直接丢弃 */
+  const layerToken = useRef(0);
 
   // ===== 初始化 =====
   useEffect(() => {
@@ -133,7 +160,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
     L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
     mapRef.current = map;
 
-    loadJSON('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json').then(geojson => {
+    loadJSON('/api/geo/100000').then(geojson => {
       if (!geojson || mapRef.current !== map) return;
       chinaGeoJSON = geojson;
       provincePolygons.clear();
@@ -141,7 +168,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
         const name = f.properties?.name || '';
         const adcode = String(f.properties?.adcode || '');
         const poly = extractPolygon(f);
-        if (poly && name) provincePolygons.set(name, { coords: poly[0], adcode });
+        if (poly && name) provincePolygons.set(name, { rings: poly, adcode });
       });
       provinceLayerRef.current = L.geoJSON(geojson, {
         style: () => ({ color: '#cbd5e1', weight: 0.6, fillOpacity: 0, dashArray: '3 5' }),
@@ -229,22 +256,16 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
   // ===== 更新全部图层 =====
   const updateAllLayers = useCallback(async () => {
     if (!mapRef.current || !provinceLayerRef.current) return;
+    const token = ++layerToken.current;
 
     // --- 省份着色：仅基于标记点在多边形内的判断，不再依赖 manualNames ---
     const visitedFromMarkers = new Set<string>();
     markers.forEach(m => {
       for (const [name, info] of provincePolygons) {
         // 快速 bbox 过滤：标记经纬度必须在省界范围内
-        const ring = info.coords;
-        let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
-        for (const p of ring) {
-          if (p[0] < minLng) minLng = p[0];
-          if (p[0] > maxLng) maxLng = p[0];
-          if (p[1] < minLat) minLat = p[1];
-          if (p[1] > maxLat) maxLat = p[1];
-        }
+        const [minLng, maxLng, minLat, maxLat] = boundsOf(info.rings);
         if (m.longitude < minLng || m.longitude > maxLng || m.latitude < minLat || m.latitude > maxLat) continue;
-        if (pointInPolygon([m.longitude, m.latitude], ring)) { visitedFromMarkers.add(name); break; }
+        if (containsPoint(info.rings, m.longitude, m.latitude)) { visitedFromMarkers.add(name); break; }
       }
     });
 
@@ -273,7 +294,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
       const markerProvMap = new Map<string, string>(); // "lat,lng" -> province adcode
       markers.forEach(m => {
         for (const [name, info] of provincePolygons) {
-          if (pointInPolygon([m.longitude, m.latitude], info.coords)) {
+          if (containsPoint(info.rings, m.longitude, m.latitude)) {
             provAdcodesNeeded.add(info.adcode);
             markerProvMap.set(`${m.latitude},${m.longitude}`, info.adcode);
             break;
@@ -287,7 +308,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
 
       for (const provAdcode of provAdcodesNeeded) {
         const cityGeo = await loadCityGeoJSON(provAdcode);
-        if (!cityGeo || !mapRef.current) continue;
+        if (!cityGeo || !mapRef.current || token !== layerToken.current) continue;
 
         if (showRegionLevels.city) {
           // 市级：直接渲染城市边界
@@ -298,18 +319,11 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
               if (feature.geometry) {
                 const poly = extractPolygon(feature);
                 if (poly) {
-                  // 计算市级的 bbox
-                  let cMinLng = Infinity, cMaxLng = -Infinity, cMinLat = Infinity, cMaxLat = -Infinity;
-                  for (const p of poly[0]) {
-                    if (p[0] < cMinLng) cMinLng = p[0];
-                    if (p[0] > cMaxLng) cMaxLng = p[0];
-                    if (p[1] < cMinLat) cMinLat = p[1];
-                    if (p[1] > cMaxLat) cMaxLat = p[1];
-                  }
+                  const [cMinLng, cMaxLng, cMinLat, cMaxLat] = boundsOf(poly);
                   hasMarker = markers.some(m => {
                     if (m.longitude < cMinLng || m.longitude > cMaxLng || m.latitude < cMinLat || m.latitude > cMaxLat) return false;
                     return markerProvMap.get(`${m.latitude},${m.longitude}`) === provAdcode &&
-                    pointInPolygon([m.longitude, m.latitude], poly[0])
+                    containsPoint(poly, m.longitude, m.latitude);
                   });
                 }
               }
@@ -329,7 +343,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
               const adcode = String(f.properties?.adcode || '');
               const hasMarker = markers.some(m => {
                 const poly = extractPolygon(f);
-                return poly ? pointInPolygon([m.longitude, m.latitude], poly[0]) : false;
+                return poly ? containsPoint(poly, m.longitude, m.latitude) : false;
               });
               if (hasMarker) l.bindTooltip(name, { sticky: false, direction: 'center', opacity: 0.85 });
               // 记录城市 adcode 供区县级使用（仅基于标记点）
@@ -337,7 +351,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
                 cityAdcodesNeeded.add(adcode);
                 markers.forEach(m => {
                   const poly = extractPolygon(f);
-                  if (poly && pointInPolygon([m.longitude, m.latitude], poly[0])) {
+                  if (poly && containsPoint(poly, m.longitude, m.latitude)) {
                     markerCityAdcode.set(`${m.latitude},${m.longitude}`, adcode);
                   }
                 });
@@ -352,13 +366,13 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
             if (!poly) return;
             const hasMarker = markers.some(m =>
               markerProvMap.get(`${m.latitude},${m.longitude}`) === provAdcode &&
-              pointInPolygon([m.longitude, m.latitude], poly[0])
+              containsPoint(poly, m.longitude, m.latitude)
             );
             if (hasMarker) {
               const adcode = String(f.properties?.adcode || '');
               cityAdcodesNeeded.add(adcode);
               markers.forEach(m => {
-                if (pointInPolygon([m.longitude, m.latitude], poly[0])) {
+                if (containsPoint(poly, m.longitude, m.latitude)) {
                   markerCityAdcode.set(`${m.latitude},${m.longitude}`, adcode);
                 }
               });
@@ -371,7 +385,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
       if (showRegionLevels.district) {
         for (const cityAdcode of cityAdcodesNeeded) {
           const distGeo = await loadCityGeoJSON(cityAdcode); // district = city-level GeoJSON
-          if (!distGeo || !mapRef.current) continue;
+          if (!distGeo || !mapRef.current || token !== layerToken.current) continue;
 
           const layer = L.geoJSON(distGeo, {
             style: (feature: any) => {
@@ -382,7 +396,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
                 if (poly) {
                   hasMarker = markers.some(m =>
                     markerCityAdcode.get(`${m.latitude},${m.longitude}`) === cityAdcode &&
-                    pointInPolygon([m.longitude, m.latitude], poly[0])
+                    containsPoint(poly, m.longitude, m.latitude)
                   );
                 }
               }
@@ -400,7 +414,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
               const name = f.properties?.name || '';
               const hasMarker = markers.some(m => {
                 const poly = extractPolygon(f);
-                return poly ? pointInPolygon([m.longitude, m.latitude], poly[0]) : false;
+                return poly ? containsPoint(poly, m.longitude, m.latitude) : false;
               });
               if (hasMarker) l.bindTooltip(name, { sticky: false, direction: 'center', opacity: 0.85 });
             },
