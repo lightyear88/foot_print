@@ -13,6 +13,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-1.9-2A9138?logo=leaflet&logoColor=white)](https://leafletjs.com/)
+[![version](https://img.shields.io/badge/version-0.2.0-4f46e5)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-10b981?logo=opensourceinitiative&logoColor=white)](LICENSE)
 
 </div>
@@ -21,18 +22,22 @@
 
 ## 界面
 
+界面已按统一设计系统重做：中性表面、单一靛蓝主色、克制动效。设计 token 与动效规范见
+[界面与动效规范](docs/design-system.md)，逐页的取舍与验证记录见 [界面复盘](docs/ui-review.md)。
+以下截图为当前界面。
+
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/map.png" alt="足迹地图"><br><sub>足迹地图 · 聚合徽章与行政区着色</sub></td>
+<td width="50%"><img src="docs/screenshots/map.png" alt="足迹地图"><br><sub>足迹地图 · 悬浮概览、聚合标记与行政区着色</sub></td>
 <td width="50%"><img src="docs/screenshots/timeline.png" alt="时间轴"><br><sub>时间轴 · S 形流水轨道</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/stats.png" alt="足迹统计"><br><sub>足迹统计</sub></td>
-<td><img src="docs/screenshots/toolbar-palette.png" alt="工具栏与调色盘"><br><sub>工具栏 · 视图分组与调色盘</sub></td>
+<td><img src="docs/screenshots/stats.png" alt="足迹统计"><br><sub>足迹统计 · 月度节奏</sub></td>
+<td><img src="docs/screenshots/toolbar-palette.png" alt="地图设置与调色盘"><br><sub>地图设置 · 聚合样式与调色盘</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/login.png" alt="登录"><br><sub>登录</sub></td>
-<td><img src="docs/screenshots/mobile.png" alt="移动端"><br><sub>移动端</sub></td>
+<td><img src="docs/screenshots/mobile.png" alt="移动端"><br><sub>移动端 · 地图</sub></td>
 </tr>
 </table>
 
@@ -52,6 +57,8 @@
 - [测试](#测试)
 - [部署](#部署)
 - [已知问题](#已知问题)
+- [更新日志](#更新日志)
+- [一起开发](#一起开发)
 - [归档](#归档)
 
 ---
@@ -60,13 +67,16 @@
 
 ### 地图可视化
 
+- **地图铺满内容区**：没有独立页头或常驻右栏，信息以悬浮层呈现
 - **四种底图**：高德标准 / 高德卫星 / Wikimedia 国际 / CartoDB 浅色
 - **三级行政区着色**（省 / 市 / 区县），自动检测标记点所属行政区并填充，支持逐层换色
-- **聚合标记**：斜向渐变徽章 + 内高光 + 白环 + 同色光晕 + 外圈虚环，最大档位带呼吸动效；
-  三档尺寸按聚合数量分级
+- **聚合标记**：默认深色图钉，地图设置可预览并切换叠片、六角、圆章；保留三档尺寸和自选颜色。
+- **悬浮概览**：标题与记录 / 省份 / 城市三项指标合在一张卡里；拖动右下角调整宽度，
+  方向键也可调节，双击恢复默认。宽度、视角与聚合样式记在本机浏览器
+- **最近足迹**：按需从右侧抽屉打开最近六条真实足迹与照片，选中后定位到地图
 - **地点标记**：白底圆形贴片 + 分类主题色描边，切换卫星底图时边界依然清晰
 - 点击标记弹出信息卡片：色条头 + Emoji + 分类徽章 + 位置 + 描述 + 照片网格 + 操作按钮
-- 点击聚合标记自动 `invalidateSize`，避免瓦片错位
+- 点击较大的聚合时用原生地图缩放衔接标记拆分，少量或重叠点位在原地展开。
 
 ### 地点搜索
 
@@ -101,12 +111,15 @@
 
 ### 时间轴（`/timeline`）
 
+- **旅程概览**：真实日期范围、地点 / 城市 / 月份 / 年份与照片数，无照片不虚构风景
 - **S 形流水轨道**：一条蜿蜒曲线贯穿全页，月份卡片左右分列挂在曲线两侧，
   曲线通道正好落在两列之间的空隙里，不与卡片相交
-- **滚动即水位**：首屏曲线做一次「生长」动画，之后随滚动推进，
-  已流过的一段用 indigo→violet→rose 渐变点亮，未读部分的底纹虚线持续流动
+- **滚动进度**：随滚动点亮已读的轨道，使用统一靛蓝色；
+  未读部分为静态虚线，不播放长入场或持续装饰动画
 - 视线中心附近的节点自动高亮（圆点放大 + 卡片描边点亮）
-- **三级可折叠**：年份 → 月份 → 省/市 → 具体地点，支持一键展开/收起
+- **三级可折叠**：年份 → 月份 → 省/市 → 具体地点，支持一键展开/收起；
+  年份入口固定在容器顶部，可直接跳转
+- 月份未展开时也给出代表地点与说明；展开后可见日期、分类、照片并定位回地图
 - 曲线锚点取自真实 DOM 测量，展开卡片、缩放窗口后自动重新贴合
 - 窄屏（< 768px）自动退回单列卡片，不画曲线
 - 点地点回地图定位，走一次性信箱传递（`frontend/src/lib/focus.ts`）
@@ -116,19 +129,27 @@
 
 ### 足迹统计（`/stats`）
 
-KPI 卡片（省份 / 城市 / 标记点 / 照片）、分类构成环形图、年度分布柱状图、
-出行节奏折线图、省份 TOP10 与到访城市排行。
+总览指标（省份 / 城市 / 标记点 / 照片），月度节奏为主图，分类构成、年度分布、
+省份 TOP10 与到访城市排行分层呈现；补充城市 TOP1、分类数量与日期完整度。
+缺失访问日期的地点不计入月度 / 年度趋势，并单独说明。
 
 ### 界面交互
+
+- **统一设计系统**：中性表面、单一主色、统一字体层级、间距、圆角与阴影
+- **克制动效**：hover 160ms、普通过渡 220ms、弹窗 / 抽屉 280ms、列表 stagger 40ms；
+  支持 `prefers-reduced-motion`，同时覆盖 CSS、图表和地图定位
+- **基础状态**：加载骨架、空态引导、失败重试、成功反馈和危险操作确认；
+  弹窗支持焦点隔离与返回，提交期间防止重复操作
 
 - **左侧停靠列**：菜单按钮与工具栏排在同一条纵向轨道上，
   几何约定集中在 `lib/dock.ts`；折叠状态由 `hooks/useCollapseState.ts` 统一持有，
   侧边栏与工具栏的四种展开/收起组合都不会重叠
-- **工具栏**只管当前地图视图，分「视图」（底图 / 搜索 / 筛选）与
-  「着色」（视图层级 / 聚合标记）两组；统计与时间轴已抽为独立页面，入口只在侧边栏
-- **二级面板互斥**：搜索与筛选在同一位置弹出，开一个自动关另一个
+- **地图操作区**：搜索 / 筛选 / 地图设置三个入口在右侧，同一位置互斥展开；
+  地图设置分「视图」（底图 / 视图层级）与「标记」（聚合样式 / 颜色）两组
 - **调色盘**：内联展开在所选行下方，15 色分三组（推荐 / 扩展 / 中性），
   顶部显示当前色与 hex，「吸管」按钮可调系统取色器取任意色
+- **页面样式分层**：全屏地图浮层在 `styles/atlas.css`，时间轴在 `styles/journey.css`，
+  统计在 `styles/insights.css`；展示组件为 `AtlasHeader`、`AtlasMapBar`、`AtlasJournal`
 
 ### 用户系统
 
@@ -152,6 +173,8 @@ Token 7 天过期。
 | 认证 | JWT（jjwt，HS256）+ BCrypt |
 | 地图搜索 | 高德地图 Web API |
 | 行政区边界 | DataV GeoJSON |
+| 测试 | JUnit 5（后端）+ Playwright（界面回归） |
+| 部署 | nginx 反向代理 + systemd（Ubuntu 24.04） |
 
 后端只有一个：`backend-java/`（Spring Boot + MySQL）。
 原 Python/FastAPI 版是项目的第一版实现，已整体归档到
@@ -210,6 +233,21 @@ Copy-Item src\main\resources\application-local.yml.example src\main\resources\ap
 
 ### 三、启动
 
+在项目根目录双击 `start.cmd`，或执行：
+
+```powershell
+.\start.cmd           # 同时后台启动 Java 后端和 Vite 前端
+.\start.cmd status    # 查看服务就绪状态
+.\start.cmd stop      # 停止脚本管理的服务
+.\start.cmd restart   # 停止后重新启动
+```
+
+打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，后端地址为 [http://127.0.0.1:8000](http://127.0.0.1:8000)。关闭启动窗口后服务会继续运行；后台标准输出和错误日志保存在 `logs/`，进程记录保存在 `.runtime/`，两者均已加入 gitignore。重复启动会复用已就绪的服务；脚本只停止自己记录且身份匹配的进程，外部启动的服务会保留。前端端口固定为 5173，端口冲突会明确报错。
+
+启动前需保证 MySQL 已运行并完成前面的数据库与密钥配置。前端依赖缺失时脚本会执行 `npm ci`；后端沿用现有 `backend-java/run.ps1 dev`。也可以直接使用 PowerShell 入口 `start.ps1`，参数与上面相同。
+
+需要单独运行某个服务时，可继续使用原有命令：
+
 ```powershell
 cd backend-java
 .\run.ps1 dev        # 开发模式，http://localhost:8000
@@ -237,6 +275,19 @@ npm run dev          # http://localhost:5173
 
 ```
 foot_print/
+├── start.cmd / start.ps1       # 一键启动 / status / stop / restart
+├── AGENTS.md                   # ★ 接手流程：先读什么、怎么改、怎么验证、怎么提交
+├── CHANGELOG.md                # ★ 更新日志，每次改动都要写
+├── VERSION                     # 版本号（release.ps1 统一维护）
+├── scripts/
+│   ├── release.ps1             # 发布：落版本、同步三处版本号、可选打 tag
+│   └── verify.ps1              # 一键验证：前端构建 + 后端单测
+├── deploy/                     # 服务器部署资产（见 docs/deployment.md）
+│   ├── server-bootstrap.sh     # 一次性初始化：用户 / 目录 / 库 / 低内存配置
+│   ├── release.sh              # 发布与回滚：切版本、装配置、重启、健康检查
+│   ├── trailmark.service       # systemd 单元
+│   └── nginx-trailmark*.conf   # 8080 独立站点与反代公共头
+│
 ├── backend-java/               # Spring Boot 后端（唯一主线）
 │   ├── pom.xml
 │   ├── run.ps1                 # 启动脚本 init / dev / prod / build
@@ -246,7 +297,6 @@ foot_print/
 │   │   ├── 03_migrate_categories.sql  # 分类体系调整时的数据迁移
 │   │   └── tools/gen_data_sql.py       # 从 legacy 的 SQLite 重新导出
 │   ├── scripts/smoke_test.py   # 全接口冒烟测试
-│   ├── docs/                   # 接口与迁移说明
 │   └── src/main/java/com/trailmark/footprint/
 │       ├── config/             # Security / MyBatis-Plus / 静态资源 / 启动自检
 │       ├── common/             # 业务异常 + 全局异常处理
@@ -261,22 +311,32 @@ foot_print/
 │   ├── package.json
 │   ├── vite.config.ts          # 含 /api 开发代理
 │   ├── tailwind.config.js
-│   ├── scripts/                # Playwright 界面回归脚本
+│   ├── scripts/                # Playwright 界面回归 + 隔离 fixture
 │   └── src/
-│       ├── App.tsx             # 路由
+│       ├── App.tsx             # 路由（页面懒加载）
 │       ├── index.css           # 设计 token + 动效类 + Leaflet 覆盖层
+│       ├── styles/             # atlas（全屏地图）/ journey（时间轴）/ insights（统计）
 │       ├── lib/
 │       │   ├── categories.ts   # ★ 十个分类的唯一数据源 + 行政地名规整
 │       │   ├── curve.ts        # ★ S 形流水轨道曲线生成
 │       │   ├── dock.ts         # 左侧停靠列几何约定
-│       │   └── focus.ts        # 跨页定位的一次性信箱
+│       │   ├── focus.ts        # 跨页定位的一次性信箱
+│       │   ├── motion.ts       # 动效数值与减少动态效果
+│       │   └── cluster-style.ts# 聚合标记的四种样式
 │       ├── hooks/
 │       │   └── useCollapseState.ts  # 折叠态共享 store
 │       ├── contexts/AuthContext.tsx
-│       ├── components/         # MapView / TimelineView / ToolbarPanel / ...
+│       ├── components/
+│       │   ├── ui/             # Button / Field / Feedback / Dialog / Toasts
+│       │   ├── AtlasHeader.tsx / AtlasMapBar.tsx / AtlasJournal.tsx
+│       │   └── MapView / TimelineView / ToolbarPanel / ...
 │       └── pages/              # Home / Timeline / Stats / Profile / ...
 │
 ├── docs/
+│   ├── design-system.md        # 视觉与动效规范
+│   ├── ui-review.md            # 逐页复盘与验证记录
+│   ├── pitfalls.md             # 踩坑清单
+│   ├── deployment.md           # 部署手册（服务器边界、发布、回滚）
 │   └── screenshots/            # README 配图
 │
 ├── legacy/                     # 【归档】不参与构建，见 legacy/README.md
@@ -323,6 +383,7 @@ foot_print/
 | GET | `/api/regions` | 列出行政区 | JWT |
 | POST | `/api/regions` | 添加行政区 | JWT |
 | POST | `/api/regions/batch` | 批量添加 | JWT |
+| PUT | `/api/regions/{id}` | 更新行政区（颜色等） | JWT |
 | DELETE | `/api/regions/{id}` | 删除 | JWT |
 
 ### 照片 `/api/photos`
@@ -365,6 +426,12 @@ foot_print/
 | POST | `/api/io/import` | 导入 (GeoJSON/KML/GPX) | JWT |
 | POST | `/api/io/export` | 导出 (GeoJSON/CSV/KML) | JWT |
 
+### 健康检查 `/api/health`
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| GET | `/api/health` | 返回 `{"status":"ok","service":"footprint-api"}`，供启动脚本与部署脚本探活 | - |
+
 ---
 
 ## 前端架构
@@ -386,20 +453,21 @@ foot_print/
 
 ```
 App
-├── Layout (侧边栏，可折叠)
-│   ├── Home (足迹地图)
+├── Toasts / Suspense（页面懒加载）
+├── Layout (侧边栏，按「足迹 / 我的」分组，可折叠)
+│   ├── Home (足迹地图，铺满内容区)
 │   │   ├── MapView (Leaflet 地图)
-│   │   │   ├── 地点标记贴片 / 聚合徽章
+│   │   │   ├── 地点标记贴片 / 四种聚合样式
 │   │   │   ├── 三级行政区着色
 │   │   │   └── 弹出信息卡片
-│   │   ├── ToolbarPanel (工具栏，可折叠)
-│   │   │   ├── 添加标记 (主操作)
-│   │   │   ├── 视图：底图 / 搜索 / 筛选
-│   │   │   └── 着色：视图层级 / 聚合标记（含调色盘）
+│   │   ├── AtlasHeader (悬浮概览：标题 + 三项指标，可拖拽调宽)
+│   │   ├── AtlasMapBar (右侧操作区：搜索 / 筛选 / 地图设置，互斥)
+│   │   ├── AtlasJournal (最近足迹抽屉)
+│   │   ├── ToolbarPanel (地图设置：视图 / 标记 + 调色盘)
 │   │   ├── MarkerForm / SearchBar / FilterPanel
 │   │   └── PhotoViewer / ConfirmDialog
-│   ├── Timeline (S 形流水轨道)
-│   ├── Stats (ECharts 图表)
+│   ├── Timeline (旅程概览 + S 形流水轨道)
+│   ├── Stats (ECharts 图表 + 月度节奏)
 │   ├── Profile / ImportExport / Admin
 ├── Login
 └── Register
@@ -411,7 +479,8 @@ App
 - **useCollapseState**：`useSyncExternalStore` 模块级 store，持有侧边栏 / 工具栏折叠态
   （组件各自读 localStorage 会出现「折叠后按钮停在旧坐标」的漂移）
 - **localStorage**：`tm_sidebar_collapsed`、`tm_toolbar_collapsed`、
-  `fp_region_levels`、`fp_region_colors`、`fp_cluster_colors`
+  `fp_region_levels`、`fp_region_colors`、`fp_cluster_colors`、
+  `fp_cluster_style`（聚合样式）、`fp_atlas_overview_width`（概览卡宽度）
 
 ---
 
@@ -483,42 +552,63 @@ python scripts/smoke_test.py   # 全接口冒烟（需服务已启动）
 
 ### 前端界面回归
 
-四个 Playwright 脚本，改动界面后跑一遍（需后端已在 :8000 托管 `frontend/dist`）：
+在前端预览运行时执行以下命令，可使用隔离的 API 契约 fixture 验证界面，不连接真实数据库：
+
+```powershell
+cd frontend
+npm run test:ui           # 18 组关键场景，含概览拖拽、聚合样式和缩放、时间轴与减少动效
+npm run test:ui:existing  # 在同样的 fixture 下运行原有四组回归
+npm run test:ui:live      # 连接真实服务，检查页面、地图、数据读取与导出
+```
+
+需要本机 Chromium；可用 `CHROME` 指定可执行文件，`BASE` 指定前端预览地址（默认 `http://127.0.0.1:5173`）。fixture 仅存在于测试脚本，不进入产品构建。`test:ui:live` 使用真实后端，结果与截图保存在 `_ui_shots/live/`；检查会登录、读取数据、下载导出文件，打开资料 / 删除弹窗后取消。测试账号可通过 `TRAILMARK_TEST_EMAIL`、`TRAILMARK_TEST_PASSWORD` 设置，默认使用上面的本地管理员账号。真实上传与文件导入需单独验证。
+
+原有四个脚本也可单独运行，默认连接在 :8000 托管 `frontend/dist` 的真实后端：
 
 | 脚本 | 检查内容 |
 |------|----------|
-| `verify-dock.cjs` | 折叠布局几何：四种展开/收起组合下按钮不重叠 |
+| `verify-dock.cjs` | 首页布局：四种侧栏 / 设置组合、面板互斥、调色盘及 320–1440px 边界 |
 | `verify-ui.cjs` | 分类清单、聚合徽章、时间轴地名、统计页、登录页 |
 | `verify-timeline.cjs` | S 形轨道：曲线长度、摆动幅度、是否越出通道、滚动水位、展开后重测、窄屏降级 |
-| `verify-toolbar.cjs` | 工具栏去重、四行排版 computed 一致、调色盘可用性 |
+| `verify-toolbar.cjs` | 设置菜单去重、底图 / 层级 / 聚合三行排版一致、调色盘可用性 |
 
 脚本会登录、逐项量测、打印结论与问题清单，截图落在 `_ui_shots/`（已 gitignore）。
 运行方式见脚本头部注释。
 
 ---
 
+地图、时间轴、统计页的分批改造、参考案例和后续优先级见 [界面复盘](docs/ui-review.md)；设计与动效规范见 [设计系统](docs/design-system.md)。
+
 ## 部署
 
-### 单端口生产模式
+线上实例：<http://47.119.35.43:8080>（阿里云 Ubuntu 24.04，nginx `8080` 反代 → Spring Boot `8000` → MySQL）。
+同机还跑着用户的诗词 App（`shiwen.service`，nginx 80/443），两者完全隔离。
+
+本机单端口生产模式（后端直接托管前端产物）：
 
 ```bash
 cd frontend && npm run build          # 产物在 frontend/dist
 cd ../backend-java && .\run.ps1 prod  # 后端自动托管 dist，监听 8000
 ```
 
-### Docker（自行编写 Dockerfile）
+服务器上的目录约定、发布 / 回滚、备份与安全清单见 [部署手册](docs/deployment.md)，
+可执行脚本在 `deploy/`。日常发布：
 
-需要注意：镜像只需构建前端静态产物 + Java jar 两层，
-后端已在运行时托管 `frontend/dist`，不需要再套 Nginx。
+```bash
+# 服务器上
+bash /opt/trailmark/current/deploy/release.sh /root/trailmark-release.tar.gz
+bash /opt/trailmark/current/deploy/release.sh --rollback
+```
 
 ### 上线检查清单
 
-- [ ] `SECRET_KEY` 换成随机长串（不换则任何人都能伪造 token）
-- [ ] 改掉 `admin@footprint.com` 的默认密码
-- [ ] `DB_PASSWORD` 用最小权限账号，不写在配置文件里
-- [ ] `uploads/photos/` 可写且纳入备份
-- [ ] MySQL 定期 `mysqldump`
+- [x] `SECRET_KEY` 已换成随机长串
+- [x] `DB_PASSWORD` 使用仅 `footprint` 库权限的独立账号
+- [x] 应用端口 8000 只绑本机，对外只经 nginx 8080
+- [x] `uploads/photos/` 已纳入备份计划
+- [ ] **改掉 `admin@footprint.com` 的默认密码**
 - [ ] 若需地点搜索，配置 `AMAP_KEY`
+- [ ] 配 HTTPS（8080 目前是明文 HTTP）
 
 ---
 
@@ -531,6 +621,40 @@ cd ../backend-java && .\run.ps1 prod  # 后端自动托管 dist，监听 8000
 | 坐标往返残差 | 约 `1e-4` 度（≈10 m），单次迭代反算的固有限制，非实现缺陷 |
 | 操作日志只读 | `operation_logs` 表与查询接口就绪，但无写入逻辑，需要时用 AOP 切面补 |
 | 分类迁移脚本是一次性的 | `03_migrate_categories.sql` 只在分类体系调整时执行一次，重复执行无副作用 |
+| 线上 8080 是明文 HTTP | 登录令牌与密码在链路上可被嗅探。需要域名后才能签 TLS 证书，或改用 443 路径前缀方案 |
+
+---
+
+## 更新日志
+
+完整记录在 [CHANGELOG.md](CHANGELOG.md)：每个版本新增、变更、修复了什么，都写在那里。
+
+发布由脚本统一完成（会把 `[Unreleased]` 落成版本、同步三处版本号、提交并发 tag）：
+
+```powershell
+powershell -File scripts\release.ps1 -Version 0.3.0 -Tag
+```
+
+维护规则见 [AGENTS.md](AGENTS.md) 的「更新日志规则」。
+
+---
+
+## 一起开发
+
+欢迎提 Issue 和 PR。**动手之前先读 [AGENTS.md](AGENTS.md)**：里面有必读顺序、
+验证矩阵、提交规范和服务器边界。
+
+改动时留意这几处「单一数据源」，别在组件里另抄一份：
+
+- **地点分类** → `frontend/src/lib/categories.ts`
+- **全局菜单停靠** → `frontend/src/lib/dock.ts`；地图悬浮布局 → `frontend/src/styles/atlas.css`
+- **折叠状态** → `frontend/src/hooks/useCollapseState.ts`
+
+改完按这个顺序收尾：
+
+1. 在 `CHANGELOG.md` 的 `[Unreleased]` 写一条（用户视角，一句话）；
+2. 跑 `powershell -File scripts\verify.ps1`；改了界面再加 `cd frontend; npm run test:ui`；
+3. 提交信息按 Conventional Commits（`feat:` / `fix:` / `docs:` …），一个主题一个提交。
 
 ---
 
@@ -546,17 +670,6 @@ cd ../backend-java && .\run.ps1 prod  # 后端自动托管 dist，监听 8000
 
 保留它的原因：Java 版是行为对齐的重写，两份实现互为参照；
 SQLite 库是存量标记的数据溯源。详见 [`legacy/README.md`](legacy/)。
-
----
-
-## 贡献
-
-欢迎提 Issue 和 PR。改动前请留意两处「单一数据源」，别在组件里另抄一份：
-
-- **地点分类** → `frontend/src/lib/categories.ts`
-- **停靠列几何** → `frontend/src/lib/dock.ts`
-
-改完界面请跑 `frontend/scripts/` 下的回归脚本。
 
 ---
 

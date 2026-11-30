@@ -44,6 +44,12 @@ scripts/verify-*.log
 # ---------- 日志 ----------
 *.log
 logs/
+.runtime/
+
+# ---------- 发布包与备份 ----------
+*.tar.gz
+*.tgz
+/backups/
 
 # ---------- 编辑器与 IDE ----------
 .idea/

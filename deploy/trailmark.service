@@ -1,0 +1,33 @@
+[Unit]
+Description=TrailMark footprint backend
+Documentation=https://github.com/lightyear88/foot_print
+After=network-online.target mysql.service
+Wants=mysql.service
+# 与同机诗词应用（shiwen.service）完全独立，不要在这里引用它
+
+[Service]
+Type=simple
+User=trailmark
+Group=trailmark
+WorkingDirectory=/opt/trailmark/current
+EnvironmentFile=/etc/trailmark/trailmark.env
+# 1.7G 内存的小机器：固定小堆 + SerialGC，避免 G1 的额外开销
+ExecStart=/usr/bin/java -Xms128m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Dfile.encoding=UTF-8 -Duser.timezone=UTC -jar /opt/trailmark/current/footprint-backend.jar
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+TimeoutStopSec=30
+
+# 沙箱化：只允许写上传目录与日志目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/opt/trailmark/uploads /opt/trailmark/logs
+
+[Install]
+WantedBy=multi-user.target
