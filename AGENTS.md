@@ -172,7 +172,9 @@ powershell -File scripts\release.ps1 -Version 0.3.0 -Tag
 8. **不要提交密钥**：`application-local.yml`、`DB_PASSWORD`、`SECRET_KEY`、`AMAP_KEY`
    一律走环境变量或已被 gitignore 的本地文件。
 9. **`legacy/` 只读**：那里的代码是历史对照，不参与构建，不要「顺手修」。
-10. **服务器上的其它服务**：见第 6 节，履痕与诗词 App 必须物理隔离（用户 / 库 / 端口 / 配置）。
+10. **发布包必须带 `-Prelease`**：不带的话会把开发机的 `application-local.yml`
+    （本机数据库密码）打进 jar，线上会用 `root` 连库并直接启动失败。见 `docs/deployment.md`。
+11. **服务器上的其它服务**：见第 6 节，履痕与诗词 App 必须物理隔离（用户 / 库 / 端口 / 配置）。
 
 ---
 
@@ -220,8 +222,9 @@ python scripts\smoke_test.py    # 需服务已在 8000 跑
 
 - 不改 `shiwen.service`、`/opt/shiwen`、`sites-available/shiwen`。
 - 不动 80 / 443 上已有的站点；履痕只加自己的 8080 server 块。
-- 不 `systemctl restart mysql` 以外的全量重启；改 nginx 必须先 `nginx -t`，只 `reload`。
-- 部署前确认 `systemctl is-active shiwen` 仍为 `active`。
+- 只重启自己的服务：`systemctl restart trailmark`、`nginx -t && systemctl reload nginx`。
+  动 MySQL 前先确认没有别的库在依赖它（当前只有诗词 App 不用 MySQL）。
+- 部署前后都确认 `systemctl is-active shiwen` 仍为 `active`。
 
 ---
 
