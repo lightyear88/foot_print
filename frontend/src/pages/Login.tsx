@@ -4,12 +4,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AuthShell, { AuthField, authInputClass, authSubmitClass } from '../components/AuthShell';
+import { FormError } from '../components/ui/Field';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const { user, login } = useAuth();
   const navigate = useNavigate();
 
@@ -21,13 +23,15 @@ export default function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    setError('');
     setLoading(true);
     try {
       await login(email, password);
       toast.success('登录成功');
       // 不在这里 navigate，由 useEffect 监听 user 变化后自动跳转
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || '登录失败');
+      setError(err.response?.data?.detail || '暂时无法登录，请稍后重试');
     } finally {
       setLoading(false);
     }
@@ -46,7 +50,8 @@ export default function Login() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading}>
+        <FormError>{error}</FormError>
         <AuthField label="邮箱" icon={<Mail className="w-[18px] h-[18px]" />}>
           <input
             type="email"
@@ -55,6 +60,7 @@ export default function Login() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
             autoComplete="email"
+            disabled={loading}
             className={authInputClass}
           />
         </AuthField>
@@ -67,6 +73,7 @@ export default function Login() {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="请输入密码"
             autoComplete="current-password"
+            disabled={loading}
             className={authInputClass}
           />
           <button
@@ -79,7 +86,7 @@ export default function Login() {
           </button>
         </AuthField>
 
-        <button type="submit" disabled={loading} className={`${authSubmitClass} mt-2`}>
+        <button type="submit" disabled={loading} aria-busy={loading} className={`${authSubmitClass} mt-2`}>
           {loading ? (
             <span className="inline-flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" /> 登录中…
@@ -97,8 +104,9 @@ export default function Login() {
       </div>
       <button
         type="button"
+        disabled={loading}
         onClick={() => { setEmail('admin@footprint.com'); setPassword('admin123'); }}
-        className="fp-press mt-3 w-full py-2.5 rounded-xl text-[11px] text-slate-400 bg-slate-50 hover:bg-slate-100 hover:text-slate-600"
+        className="fp-press mt-3 w-full py-2.5 rounded-lg text-xs text-slate-500 bg-slate-50 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
       >
         点击填入 admin@footprint.com / admin123
       </button>

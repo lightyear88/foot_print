@@ -1,81 +1,37 @@
-import { useState } from 'react';
-import { Search, X } from 'lucide-react';
-import { Marker } from '../types';
+import { useEffect, useState } from 'react';
+import { Search, X, Loader2, MapPin } from 'lucide-react';
+import type { Marker } from '../types';
 import { getCategory, formatLocation } from '../lib/categories';
-
-interface Props {
-  onSearch: (keyword: string) => void;
-  results: Marker[];
-  onLocate: (marker: Marker) => void;
-  onClose: () => void;
-}
-
+import Button from './ui/Button';
+interface Props { onSearch: (keyword: string, signal?: AbortSignal) => Promise<void>; results: Marker[]; onLocate: (marker: Marker) => void; onClose: () => void; }
 export default function SearchBar({ onSearch, results, onLocate, onClose }: Props) {
   const [keyword, setKeyword] = useState('');
-
-  const handleInput = (val: string) => {
-    setKeyword(val);
-    onSearch(val);
-  };
-
-  return (
-    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 overflow-hidden">
-      <div className="flex items-center px-3.5 py-3 border-b border-slate-100 bg-gradient-to-r from-amber-50/70 to-white">
-        <Search className="w-4 h-4 text-slate-400 mr-2.5 flex-shrink-0" />
-        <input
-          type="text" value={keyword} onChange={e => handleInput(e.target.value)}
-          placeholder="搜索地点、描述..."
-          autoFocus
-          className="flex-1 text-sm outline-none bg-transparent placeholder:text-slate-300"
-        />
-        <button onClick={onClose} className="fp-press p-1 rounded-lg hover:bg-white/70 text-slate-400 hover:text-slate-600 flex-shrink-0">
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {results.length > 0 && (
-        <div className="max-h-72 overflow-auto py-1">
-          {results.map((m, i) => {
-            const cat = getCategory(m.icon_type);
-            const loc = formatLocation(m.province, m.city);
-            return (
-              <button
-                key={m.id}
-                onClick={() => onLocate(m)}
-                className="fp-item-in w-full flex items-start gap-3 px-3.5 py-2.5 hover:bg-indigo-50/60 text-left transition-colors"
-                style={{ ['--i' as string]: Math.min(i, 8) }}
-              >
-                <span
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-sm flex-shrink-0 mt-0.5"
-                  style={{ backgroundColor: `${cat.color}14` }}
-                >
-                  {cat.emoji}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-slate-700 truncate">{m.name}</p>
-                  <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                    {loc || `${m.latitude.toFixed(4)}, ${m.longitude.toFixed(4)}`}
-                    {m.visit_date ? ` · ${m.visit_date}` : ''}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {keyword && results.length === 0 && (
-        <div className="px-4 py-8 text-center">
-          <p className="text-xs text-slate-400">没有匹配「{keyword}」的地点</p>
-          <p className="text-[11px] text-slate-300 mt-1">试试搜索省份、城市或地点名</p>
-        </div>
-      )}
-
-      {!keyword && (
-        <div className="px-4 py-6 text-center text-[11px] text-slate-300">
-          输入关键词即可实时搜索你的足迹
-        </div>
-      )}
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(false);
+    setLoading(!!keyword.trim());
+    const timer = setTimeout(async () => {
+      try { await onSearch(keyword, controller.signal); }
+      catch { if (!controller.signal.aborted) setError(true); }
+      finally { if (!controller.signal.aborted) setLoading(false); }
+    }, keyword.trim() ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [keyword, onSearch, retry]);
+  return <div className="fp-card !shadow-md overflow-hidden" role="region" aria-label="搜索足迹">
+    <div className="flex items-center px-3.5 py-3 border-b border-slate-100 gap-2.5">
+      <Search className="w-4 h-4 text-slate-400 shrink-0" />
+      <input aria-label="搜索地点或描述" type="search" value={keyword} onChange={e => setKeyword(e.target.value)} onKeyDown={e => e.key === 'Escape' && onClose()} placeholder="搜索地点、描述…" autoFocus className="flex-1 min-w-0 text-[13px] outline-none bg-transparent placeholder:text-slate-400" />
+      <Button size="icon" variant="ghost" aria-label="关闭搜索" onClick={onClose} icon={<X className="w-4 h-4" />} />
     </div>
-  );
+    <div aria-live="polite">
+      {loading ? <div className="py-8 flex gap-2 justify-center items-center text-xs text-slate-500" role="status"><Loader2 className="w-4 h-4 animate-spin" />正在搜索足迹…</div> : error ? <div className="p-6 text-center"><p className="text-xs text-slate-500 mb-3">搜索暂时不可用，请重试。</p><Button size="sm" onClick={() => setRetry(v => v + 1)}>重新搜索</Button></div> : !keyword.trim() ? <div className="px-4 py-8 text-center text-xs text-slate-500"><MapPin className="w-5 h-5 mx-auto mb-3 text-slate-400" />输入关键词，找到记忆里的那一站</div> : results.length ? <div className="max-h-72 overflow-auto py-1">
+        {results.map((m, i) => { const cat = getCategory(m.icon_type); return <button key={m.id} onClick={() => onLocate(m)} className="fp-item-in w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-50 text-left transition-colors" style={{ ['--i' as string]: i }}>
+          <span className="w-8 h-8 rounded-lg flex items-center justify-center text-base shrink-0" style={{ backgroundColor: `${cat.color}14` }}>{cat.emoji}</span><div className="min-w-0 flex-1"><p className="text-[13px] font-medium truncate">{m.name}</p><p className="text-xs text-slate-500 truncate mt-0.5">{formatLocation(m.province, m.city) || `${m.latitude.toFixed(4)}, ${m.longitude.toFixed(4)}`}{m.visit_date ? ` · ${m.visit_date}` : ''}</p></div>
+        </button>; })}
+      </div> : <div className="px-4 py-8 text-center"><p className="text-xs text-slate-600">没有匹配「{keyword}」的地点</p><p className="text-xs text-slate-500 mt-1">试试省份、城市或其他地点名称</p></div>}
+    </div>
+  </div>;
 }

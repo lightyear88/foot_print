@@ -6,11 +6,15 @@ import {
 } from 'lucide-react';
 import { useCollapseState } from '../hooks/useCollapseState';
 import { DOCK_X, dockMaxHeightClass, dockTopClass } from '../lib/dock';
+import { CLUSTER_STYLES, type ClusterStyle } from '../lib/cluster-style';
+import type { CSSProperties } from 'react';
 
 type LevelKey = 'province' | 'city' | 'district';
 type ClusterKey = 'small' | 'medium' | 'large';
 
 interface Props {
+  settingsOnly?: boolean;
+  onCollapse?: () => void;
   onAddMarker: () => void;
   onToggleSearch: () => void;
   onToggleFilter: () => void;
@@ -25,6 +29,8 @@ interface Props {
   levelColors: { province: string; city: string; district: string };
   onSetLevelColor: (key: LevelKey, color: string) => void;
   clusterColors: { small: string; medium: string; large: string };
+  clusterStyle: ClusterStyle;
+  onSetClusterStyle: (style: ClusterStyle) => void;
   onSetClusterColor: (key: ClusterKey, color: string) => void;
   showColorPicker: string | null;
   setShowColorPicker: (v: string | null) => void;
@@ -87,8 +93,8 @@ export default function ToolbarPanel(props: Props) {
   return (
     <div
       data-dock="toolbar"
-      className={`absolute z-[1000] ${dockTopClass(sidebarCollapsed)}`}
-      style={{ left: DOCK_X }}
+      className={`absolute z-[1100] ${props.settingsOnly ? 'fp-drop-in' : dockTopClass(sidebarCollapsed)}`}
+      style={props.settingsOnly ? undefined : { left: DOCK_X }}
     >
       {/* 收起状态：只留 40×40 的展开按钮，与菜单按钮同列。
           图标用「控制面板」语义而不是 PanelLeft 系列 —— 收起态两个按钮并排时，
@@ -96,7 +102,7 @@ export default function ToolbarPanel(props: Props) {
       {collapsed ? (
         <button
           onClick={() => setCollapsed(false)}
-          className="fp-press w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 border border-indigo-300 shadow-lg flex items-center justify-center hover:shadow-xl text-white hover:scale-105"
+          className="fp-press w-10 h-10 rounded-xl bg-indigo-600 border border-indigo-600 shadow-sm flex items-center justify-center hover:bg-indigo-700 text-white "
           title="展开工具栏"
         >
           <SlidersHorizontal className="w-4 h-4" />
@@ -105,10 +111,10 @@ export default function ToolbarPanel(props: Props) {
         /* 展开状态：完整面板 */
         <div className={`w-56 bg-white rounded-2xl shadow-xl border border-slate-200/80 flex flex-col overflow-hidden ${dockMaxHeightClass(sidebarCollapsed)}`}>
           {/* Header */}
-          <div className="flex items-center justify-between px-3 py-2.5 bg-gradient-to-r from-indigo-50 to-violet-50 border-b border-indigo-100/80 flex-shrink-0">
-            <span className="text-xs font-semibold text-indigo-600 tracking-tight">🧭 工具栏</span>
+          <div className="flex items-center justify-between px-3 py-2.5 bg-slate-50 border-b border-slate-200 flex-shrink-0">
+            <span className="text-xs font-semibold text-slate-700 tracking-tight">{props.settingsOnly ? '地图设置' : '地图工具'}</span>
             <button
-              onClick={() => setCollapsed(true)}
+              onClick={() => { setCollapsed(true); props.onCollapse?.(); }}
               className="fp-press p-1 rounded-lg hover:bg-white/70 text-slate-400 hover:text-slate-600"
               title="收起工具栏"
             >
@@ -119,12 +125,12 @@ export default function ToolbarPanel(props: Props) {
           {/* Content */}
           <div className="p-2 space-y-0.5 overflow-y-auto flex-1">
             {/* 添加标记 */}
-            <button
+            {!props.settingsOnly && <button
               onClick={props.onAddMarker}
-              className="fp-press flex items-center gap-2.5 px-3 py-2.5 w-full bg-gradient-to-r from-indigo-500 to-violet-600 text-white rounded-xl shadow-md shadow-indigo-200 hover:shadow-lg text-sm font-semibold"
+              className="fp-press flex items-center gap-2.5 px-3 py-2.5 w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm text-sm font-semibold"
             >
               <Plus className="w-4 h-4" /> 添加标记
-            </button>
+            </button>}
 
             {/* 视图操作组 */}
             <div className="pt-2.5">
@@ -155,20 +161,20 @@ export default function ToolbarPanel(props: Props) {
                 </div>
               )}
 
-              <NavButton
+              {!props.settingsOnly && <NavButton
                 icon={<Search className="w-4 h-4" />}
                 label="搜索"
                 active={props.showSearch}
                 tone="amber"
                 onClick={props.onToggleSearch}
-              />
-              <NavButton
+              />}
+              {!props.settingsOnly && <NavButton
                 icon={<Filter className="w-4 h-4" />}
                 label="筛选"
                 active={props.showFilter}
                 tone="purple"
                 onClick={props.onToggleFilter}
-              />
+              />}
             </div>
 
             {/* 着色组：视图层级 / 聚合标记
@@ -239,6 +245,16 @@ export default function ToolbarPanel(props: Props) {
               />
               {expandedSection === 'cluster' && (
                 <div className="ml-2 pl-2 border-l-2 border-indigo-100 space-y-0.5 fp-drop-in">
+                  <div className="fp-cluster-picker" role="group" aria-label="聚合标记样式">
+                    {CLUSTER_STYLES.map(style => <button key={style.id} type="button" className="fp-press"
+                      aria-pressed={props.clusterStyle === style.id} onClick={() => props.onSetClusterStyle(style.id)}>
+                      <span className="fp-cluster" data-shape={style.id} aria-hidden="true"
+                        style={{ '--cluster': props.clusterColors.small, '--size': '34px', '--font': '11px' } as CSSProperties}>
+                        <span className="fp-cluster-glyph" /><span className="fp-cluster-count">8</span>
+                      </span>
+                      <span>{style.label}</span>
+                    </button>)}
+                  </div>
                   {CLUSTER_ROWS.map(({ key, label, icon }) => {
                     const pickerOpen = props.showClusterColorPicker === key;
                     return (
@@ -307,9 +323,9 @@ function NavButton({
 }) {
   const activeClass = {
     slate: 'bg-slate-100 text-slate-800',
-    emerald: 'bg-emerald-50 text-emerald-700',
-    amber: 'bg-amber-50 text-amber-700',
-    purple: 'bg-purple-50 text-purple-700',
+    emerald: 'bg-indigo-50 text-indigo-700',
+    amber: 'bg-indigo-50 text-indigo-700',
+    purple: 'bg-indigo-50 text-indigo-700',
   }[tone];
 
   return (
@@ -356,7 +372,7 @@ function SectionHeader({
       {open ? (
         <ChevronDown className="w-3.5 h-3.5 ml-auto text-slate-400" />
       ) : (
-        <ChevronRight className="w-3.5 h-3.5 ml-auto text-slate-300" />
+        <ChevronRight className="w-3.5 h-3.5 ml-auto text-slate-500" />
       )}
     </button>
   );
@@ -367,8 +383,9 @@ function SwatchButton({ color, open, onToggle }: { color: string; open: boolean;
   return (
     <button
       onClick={onToggle}
+      aria-expanded={open}
       title={`选择颜色 · ${color.toUpperCase()}`}
-      className={`fp-press w-5 h-5 rounded-full border-2 border-white shadow-sm flex-shrink-0 hover:scale-110 ${
+      className={`fp-press w-5 h-5 rounded-full border-2 border-white shadow-sm flex-shrink-0  ${
         open ? 'ring-2 ring-offset-1 ring-indigo-400' : ''
       }`}
       style={{ backgroundColor: color }}
@@ -393,7 +410,7 @@ function ColorPalette({ current, onPick }: { current: string; onPick: (c: string
         <span className="fp-palette-hex">{current.toUpperCase()}</span>
         <label className="fp-palette-custom" title="自定义颜色">
           <Pipette className="w-3 h-3" />
-          <input type="color" value={current} onChange={(e) => onPick(e.target.value)} />
+          <input aria-label="自定义颜色" type="color" value={current} onChange={(e) => onPick(e.target.value)} />
         </label>
       </div>
 
@@ -407,6 +424,7 @@ function ColorPalette({ current, onPick }: { current: string; onPick: (c: string
                 <button
                   key={c}
                   onClick={() => onPick(c)}
+                  aria-pressed={on}
                   title={c.toUpperCase()}
                   className="fp-swatch"
                   style={{ backgroundColor: c }}

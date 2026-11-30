@@ -9,6 +9,16 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/zrender/')) return 'chart-renderer'
+          if (id.includes('/node_modules/echarts/')) return 'chart-engine'
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

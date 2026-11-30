@@ -2,11 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import toast from 'react-hot-toast';
-import { Clock, MapPin, CalendarDays, Plane } from 'lucide-react';
+import { ArrowUpRight, Clock, MapPin, Plus } from 'lucide-react';
 import PageShell, { GhostButton } from '../components/PageShell';
 import TimelineView from '../components/TimelineView';
 import { requestFocusMarker } from '../lib/focus';
-import type { Marker } from '../types';
+import type { Marker, Photo } from '../types';
+import PhotoViewer from '../components/PhotoViewer';
+import { formatLocation, getCategory } from '../lib/categories';
+import { EmptyState, ErrorState, PageSkeleton } from '../components/ui/Feedback';
+import Button from '../components/ui/Button';
+import '../styles/journey.css';
 
 /**
  * 时间轴页。
@@ -18,14 +23,19 @@ export default function Timeline() {
   const navigate = useNavigate();
   const [markers, setMarkers] = useState<Marker[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [viewing, setViewing] = useState<{ photos: Photo[]; index: number } | null>(null);
 
-  useEffect(() => {
-    api
+  const loadData = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    return api
       .get('/markers')
       .then(res => setMarkers(res.data.items || []))
-      .catch(() => toast.error('加载足迹数据失败'))
+      .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
+  useEffect(() => { loadData(); }, [loadData]);
 
   const summary = useMemo(() => {
     const months = new Set<string>();
@@ -41,6 +51,9 @@ export default function Timeline() {
       months: months.size,
       cities: cities.size,
       years: years.size,
+      dates: markers.map(m => m.visit_date).filter(Boolean).sort(),
+      featured: [...markers].sort((a, b) => (b.visit_date || '').localeCompare(a.visit_date || '')).find(m => m.photos?.length),
+      undated: markers.filter(m => !m.visit_date).length,
     };
   }, [markers]);
 
@@ -55,49 +68,47 @@ export default function Timeline() {
   );
 
   const stats = [
-    { label: '地点', value: markers.length, icon: <MapPin className="w-3.5 h-3.5" />, tone: 'text-indigo-500' },
-    { label: '月份', value: summary.months, icon: <CalendarDays className="w-3.5 h-3.5" />, tone: 'text-amber-500' },
-    { label: '城市', value: summary.cities, icon: <Plane className="w-3.5 h-3.5" />, tone: 'text-emerald-500' },
-    { label: '年份', value: summary.years, icon: <Clock className="w-3.5 h-3.5" />, tone: 'text-sky-500' },
+    { label: '记录地点', value: markers.length },
+    { label: '走过城市', value: summary.cities },
+    { label: '有足迹的月份', value: summary.months },
+    { label: '留下回忆的年份', value: summary.years },
   ];
+  const featured = summary.featured;
+  const cover = featured?.photos.find(p => p.is_cover) || featured?.photos[0];
+  const openPhotos = (photos: Photo[], index = 0) => setViewing({ photos, index });
 
   return (
-    <PageShell
+    <div className="fp-journey h-full"><PageShell
       icon={<Clock className="w-5 h-5" />}
       title="时间轴"
-      description="按月回溯每一段足迹，点击地点可回到地图定位"
+      description="把走过的路，串成自己的故事。"
+      width="xl"
       actions={<GhostButton icon={<MapPin className="w-3.5 h-3.5" />} onClick={() => navigate('/')}>回到地图</GhostButton>}
     >
       {/* 概览 */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {stats.map((s, i) => (
-          <div
-            key={s.label}
-            className="fp-card fp-item-in px-4 py-3.5"
-            style={{ ['--i' as string]: i }}
-          >
-            <div className={`flex items-center gap-1.5 ${s.tone} mb-1`}>
-              {s.icon}
-              <span className="text-[11px] font-medium">{s.label}</span>
-            </div>
-            <div className="text-2xl font-bold text-gray-800 fp-num">{s.value}</div>
+      {loading ? <PageSkeleton /> : error ? <div className="fp-card"><ErrorState title="时间轴加载失败" onRetry={loadData} /></div> : markers.length === 0 ? (
+        <div className="fp-card"><EmptyState title="你的旅程，从这里开始" description="在地图上添加一个地点，时间轴会帮你把每一次出发整理成故事。" action={<Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => navigate('/')}>前往地图添加足迹</Button>} /></div>
+      ) : <>
+      <section className="fp-journey-overview fp-page-in" aria-label="旅程概览">
+        <div className="fp-journey-intro">
+          <p className="fp-journey-eyebrow">THE PLACES WE REMEMBER</p>
+          <h2>每一站，都有迹可循<span>。</span></h2>
+          <p className="fp-journey-date fp-num">{summary.dates.length ? `${summary.dates[0].replace(/-/g, '.')} — ${summary.dates[summary.dates.length - 1].replace(/-/g, '.')}` : '为地点补充访问日期，留住每一次出发。'}</p>
+          <div className="fp-journey-metrics">
+            {stats.map(s => <div key={s.label}><strong className="fp-num">{s.value}</strong><span>{s.label}</span></div>)}
           </div>
-        ))}
-      </div>
-
-      {loading ? (
-        <div className="space-y-4">
-          {[0, 1, 2, 3, 4].map(i => (
-            <div key={i} className="flex items-center gap-3">
-              <div className="fp-skeleton w-[21px] h-[21px] rounded-full" />
-              <div className="fp-skeleton h-4 w-24" />
-              <div className="fp-skeleton h-4 flex-1 ml-8" />
-            </div>
-          ))}
+          {summary.undated > 0 && <p className="fp-journey-undated">另有 {summary.undated} 个地点未记录访问日期，已收在时间轴末尾。</p>}
         </div>
-      ) : (
-        <TimelineView markers={markers} onLocate={handleLocate} />
-      )}
+        {featured && cover ? <button type="button" className="fp-journey-feature" aria-label={`查看${featured.name}的照片`} onClick={() => openPhotos(featured.photos, featured.photos.indexOf(cover))}>
+          <span className="fp-journey-feature-fallback" aria-hidden="true">{getCategory(featured.icon_type).emoji}</span>
+          <img src={cover.url} alt={`${featured.name}的旅行照片`} decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+          <span className="fp-journey-feature-caption"><small>照片里的那一站</small><strong>{featured.name}<ArrowUpRight className="w-4 h-4" /></strong><span>{formatLocation(featured.province, featured.city)}</span></span>
+        </button> : <div className="fp-journey-feature-empty"><MapPin className="w-6 h-6" /><strong>走过的地方，值得被记住。</strong><span>为地点添加照片，回看时就多一份记忆。</span></div>}
+      </section>
+        <TimelineView markers={markers} onLocate={handleLocate} onViewPhotos={openPhotos} />
+      </>}
     </PageShell>
+    {viewing && <PhotoViewer photos={viewing.photos} index={viewing.index} onClose={() => setViewing(null)} />}
+    </div>
   );
 }

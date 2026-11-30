@@ -12,8 +12,7 @@ const { chromium } = require('playwright-core');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
 const OUT = path.resolve(__dirname, '../../_ui_shots');
-const CHROME =
-  'C:/Users/QuiShui/AppData/Local/ms-playwright/chromium-1169/chrome-win/chrome.exe';
+const { CHROME } = require('./test-env.cjs');
 
 const problems = [];
 const say = (s) => console.log(s);
@@ -37,12 +36,12 @@ const run = async () => {
   await page.fill('input[type="email"]', 'admin@footprint.com');
   await page.fill('input[type="password"]', 'admin123');
   await page.click('button[type="submit"]');
-  await page.waitForSelector('[data-dock="toolbar"]', { timeout: 20000 });
+  await page.waitForSelector('[data-map-workspace]', { timeout: 20000 });
 
   // ---------- 时间轴页 ----------
   await page.goto(`${BASE}/timeline`, { waitUntil: 'load' });
   await page.waitForSelector('.fp-wind-svg', { timeout: 15000 });
-  await page.waitForTimeout(3200); // 等生长动画跑完
+  await page.waitForTimeout(500); // 等待短过渡与轨道测量
 
   const geo = await page.evaluate(() => {
     const track = document.querySelector('.fp-wind');
@@ -76,7 +75,7 @@ const run = async () => {
   say(`    卡片 ${geo.cards.length} 张，节点圆点 ${geo.nodes} 个，年份牌 ${geo.years} 个`);
   ok(geo.pathLen > 500, `曲线长度异常：${geo.pathLen}`);
   ok(geo.nodes > 0, '轨道上没有节点圆点');
-  ok(/linear-gradient|fpWindFlow/.test(geo.trackAnim) || geo.trackAnim === 'fpWindFlow', '轨道底纹没有流动动画');
+  ok(geo.trackAnim === 'none', '轨道不应持续播放装饰动画');
   ok(geo.trackDash.startsWith('1px') || geo.trackDash.startsWith('1'), `轨道底纹应是虚线：${geo.trackDash}`);
 
   // ---------- 左右交替 ----------

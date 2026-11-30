@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useId } from 'react';
 import { Search, MapPin, Loader2, Mountain, Landmark, Building2, Globe, AlertCircle, Star } from 'lucide-react';
 import api from '../api/client';
 
@@ -18,6 +18,7 @@ interface PlaceItem {
 }
 
 interface Props {
+  id?: string;
   onSelect: (lat: number, lng: number, name: string, province?: string, city?: string) => void;
   placeholder?: string;
   className?: string;
@@ -27,7 +28,7 @@ interface Props {
  * 地点搜索组件 - 通过后端 /api/search/places 调用高德地图 POI 搜索
  * 高德返回 GCJ-02 坐标，与前端地图瓦片坐标系一致
  */
-export default function PlaceSearch({ onSelect, placeholder = '搜景点/地名，如华山、西湖、东京塔...', className = '' }: Props) {
+export default function PlaceSearch({ id, onSelect, placeholder = '搜景点/地名，如华山、西湖、东京塔...', className = '' }: Props) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,6 +38,9 @@ export default function PlaceSearch({ onSelect, placeholder = '搜景点/地名�
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
   const containerRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const listId = useId();
+  const [activeIndex, setActiveIndex] = useState(0);
+  useEffect(() => () => { clearTimeout(debounceRef.current); abortRef.current?.abort(); }, []);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -58,26 +62,36 @@ export default function PlaceSearch({ onSelect, placeholder = '搜景点/地名�
     try {
       const res = await api.get('/search/places', { params: { q }, signal: ctrl.signal });
       const items: PlaceItem[] = res.data.items || [];
+      if (ctrl.signal.aborted) return;
       setResults(items);
+      setActiveIndex(0);
       setShowDropdown(true);
       if (items.length === 0) setError(`未找到 "${q}"，试试其他关键词`);
     } catch (err: any) {
       if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
-      console.error('Search error:', err);
       setError('搜索服务暂时不可用');
       setResults([]);
+      setShowDropdown(true);
     } finally {
-      setLoading(false);
+      if (abortRef.current === ctrl && !ctrl.signal.aborted) setLoading(false);
     }
   };
 
   const handleInput = (val: string) => {
     setQuery(val);
+    abortRef.current?.abort();
+    setResults([]);
+    setError(null);
+    setShowDropdown(!!val.trim());
+    setLoading(!!val.trim());
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => searchPlaces(val), 300);
+    debounceRef.current = setTimeout(() => searchPlaces(val), 250);
   };
 
   const handleSelect = (place: PlaceItem) => {
+    clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+    setLoading(false);
     setSelectedName(place.name);
     setQuery('');
     setShowDropdown(false);
@@ -129,26 +143,41 @@ export default function PlaceSearch({ onSelect, placeholder = '搜景点/地名�
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
         <input
+          id={id}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showDropdown}
+          aria-controls={listId}
+          aria-activedescendant={showDropdown && results.length ? `${listId}-${activeIndex}` : undefined}
+          autoComplete="off"
           type="text" value={query} onChange={e => handleInput(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Escape' && showDropdown) { e.preventDefault(); e.stopPropagation(); setShowDropdown(false); }
+            if (!showDropdown || !results.length) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIndex(i => (i + 1) % results.length); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIndex(i => (i + results.length - 1) % results.length); }
+            if (e.key === 'Enter') { e.preventDefault(); handleSelect(results[activeIndex]); }
+          }}
           onFocus={() => { if (results.length > 0) setShowDropdown(true); }}
           placeholder={selectedName || placeholder}
-          className="w-full pl-9 pr-9 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm transition-all"
+          className="fp-input !pl-9 !pr-9"
         />
         {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-500 animate-spin" />}
       </div>
       {selectedName && !query && (
         <div className="mt-1.5 flex items-center gap-1.5 text-xs text-green-600 px-1"><MapPin className="w-3 h-3" />已选择: {selectedName}</div>
       )}
-      {showDropdown && results.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden max-h-96 overflow-y-auto">
+      {showDropdown && !loading && results.length > 0 && (
+        <div id={listId} role="listbox" aria-label="地点搜索结果" className="absolute z-50 mt-1 w-full bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden max-h-64 overflow-y-auto fp-drop-in">
           {results.map((place, i) => (
             <button key={i} type="button" onClick={() => handleSelect(place)}
-              className="w-full flex items-start gap-3 px-4 py-3 hover:bg-blue-50 text-left transition-colors border-b border-gray-50 last:border-0 group">
+              id={`${listId}-${i}`} role="option" aria-selected={i === activeIndex} tabIndex={-1}
+              className={`w-full flex items-start gap-3 px-4 py-3 hover:bg-indigo-50 text-left transition-colors border-b border-gray-50 last:border-0 group ${i === activeIndex ? 'bg-slate-50' : ''}`}>
               {/* 照片缩略图 */}
               {place.photo ? (
                 <img src={place.photo} alt={place.name}
                   className="w-10 h-10 rounded-lg object-cover flex-shrink-0 mt-0.5"
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                  onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden'; }} />
               ) : (
                 <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                   {categoryIcon(place.category)}
@@ -181,8 +210,9 @@ export default function PlaceSearch({ onSelect, placeholder = '搜景点/地名�
         </div>
       )}
       {showDropdown && !loading && results.length === 0 && error && (
-        <div className="absolute z-50 mt-1 w-full bg-white rounded-xl shadow-xl border border-gray-200 p-4 text-center text-sm text-gray-400 flex items-center justify-center gap-2">
-          <AlertCircle className="w-4 h-4" />{error}
+        <div id={listId} role="status" className="absolute z-50 mt-1 w-full bg-white rounded-xl shadow-md border border-gray-200 p-4 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+          <AlertCircle className="w-4 h-4 flex-shrink-0" />{error}
+          <button type="button" className="text-indigo-600 shrink-0" onClick={() => searchPlaces(query)}>重试</button>
         </div>
       )}
     </div>

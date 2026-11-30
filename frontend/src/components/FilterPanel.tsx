@@ -44,9 +44,9 @@ export default function FilterPanel({ iconTypes, markers, filters, onChange, onC
 
   return (
     <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-gradient-to-r from-purple-50/70 to-white">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
         <h3 className="text-sm font-semibold text-slate-800">筛选条件</h3>
-        <button onClick={onClose} className="fp-press p-1 rounded-lg hover:bg-white/70 text-slate-400 hover:text-slate-600">
+        <button onClick={onClose} aria-label="关闭筛选" className="fp-press p-1 rounded-lg hover:bg-white/70 text-slate-400 hover:text-slate-600">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -59,7 +59,7 @@ export default function FilterPanel({ iconTypes, markers, filters, onChange, onC
             {iconTypes.map(opt => {
               const selected = filters.icon_types.includes(opt.value);
               return (
-                <button key={opt.value} onClick={() => toggleIconType(opt.value)}
+                <button key={opt.value} aria-pressed={selected} onClick={() => toggleIconType(opt.value)}
                   className={`fp-press flex flex-col items-center gap-1 py-2 rounded-xl border ${
                     selected ? 'shadow-sm' : 'border-slate-100 hover:border-slate-300 hover:bg-slate-50'
                   }`}

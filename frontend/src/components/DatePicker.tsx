@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface Props {
+  id?: string;
   value: string; // YYYY-MM-DD or empty
   onChange: (val: string) => void;
   placeholder?: string;
@@ -19,7 +20,7 @@ const WEEKDAYS_CN = ['日', '一', '二', '三', '四', '五', '六'];
  * - 优雅的圆角和阴影
  * - 支持点击外部关闭
  */
-export default function DatePicker({ value, onChange, placeholder = '选择日期', className = '', required = false }: Props) {
+export default function DatePicker({ id, value, onChange, placeholder = '选择日期', className = '', required = false }: Props) {
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(value ? parseInt(value.slice(0, 4)) : new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(value ? parseInt(value.slice(5, 7)) - 1 : new Date().getMonth());
@@ -65,15 +66,16 @@ export default function DatePicker({ value, onChange, placeholder = '选择日�
     const v = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     onChange(v);
     setOpen(false);
+    containerRef.current?.querySelector('button')?.focus({ preventScroll: true });
   };
 
   const displayValue = value || '';
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
-      <button type="button" onClick={() => setOpen(!open)}
-        className={`w-full flex items-center justify-between gap-2 pl-9 pr-3 py-2.5 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm transition-all text-left ${
-          open ? 'border-blue-500 ring-2 ring-blue-100' : 'border-gray-200 hover:border-gray-300'
+    <div ref={containerRef} className={`relative ${className}`} onKeyDown={e => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); containerRef.current?.querySelector('button')?.focus(); } }}>
+      <button id={id} type="button" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}
+        className={`w-full flex items-center justify-between gap-2 pl-9 pr-3 py-2.5 border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm transition-colors text-left ${
+          open ? 'border-indigo-500 ring-2 ring-indigo-100' : 'border-gray-200 hover:border-gray-300'
         } ${required && !value ? 'border-red-200' : ''}`}>
         <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
         <span className={displayValue ? 'text-gray-800' : 'text-gray-400'}>
@@ -82,28 +84,28 @@ export default function DatePicker({ value, onChange, placeholder = '选择日�
       </button>
 
       {open && (
-        <div className="absolute z-50 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 p-4 w-80 animate-in">
+        <div role="dialog" aria-label="选择访问日期" className="absolute z-50 mt-2 bg-white rounded-xl shadow-md border border-gray-200 p-4 w-[min(320px,calc(100vw-72px))] fp-drop-in">
           {/* Header */}
           <div className="flex items-center justify-between mb-3">
-            <button type="button" onClick={prevMonth}
+            <button type="button" aria-label="上个月" onClick={prevMonth}
               className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
               <ChevronLeft className="w-4 h-4 text-gray-600" />
             </button>
             <div className="flex items-center gap-1">
-              <select value={viewYear} onChange={e => setViewYear(parseInt(e.target.value))}
+              <select aria-label="年份" value={viewYear} onChange={e => setViewYear(parseInt(e.target.value))}
                 className="px-2 py-1 text-sm font-semibold text-gray-800 bg-transparent hover:bg-gray-100 rounded cursor-pointer focus:outline-none">
                 {Array.from({ length: 30 }, (_, i) => today.getFullYear() - 10 + i).map(y => (
                   <option key={y} value={y}>{y}年</option>
                 ))}
               </select>
-              <select value={viewMonth} onChange={e => setViewMonth(parseInt(e.target.value))}
+              <select aria-label="月份" value={viewMonth} onChange={e => setViewMonth(parseInt(e.target.value))}
                 className="px-2 py-1 text-sm font-semibold text-gray-800 bg-transparent hover:bg-gray-100 rounded cursor-pointer focus:outline-none">
                 {MONTHS_CN.map((m, i) => (
                   <option key={i} value={i}>{m}</option>
                 ))}
               </select>
             </div>
-            <button type="button" onClick={nextMonth}
+            <button type="button" aria-label="下个月" onClick={nextMonth}
               className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
               <ChevronRight className="w-4 h-4 text-gray-600" />
             </button>
@@ -125,12 +127,12 @@ export default function DatePicker({ value, onChange, placeholder = '选择日�
               const selected = isSelected(viewYear, viewMonth, d);
               const todayFlag = isToday(viewYear, viewMonth, d);
               return (
-                <button key={d} type="button" onClick={() => handleDayClick(d)}
-                  className={`aspect-square text-sm rounded-lg transition-all ${
+                <button key={d} type="button" aria-label={`${viewYear}年${viewMonth + 1}月${d}日`} aria-pressed={selected} onClick={() => handleDayClick(d)}
+                  className={`aspect-square text-sm rounded-lg transition-colors ${
                     selected
-                      ? 'bg-blue-500 text-white font-semibold shadow-md shadow-blue-200'
+                      ? 'bg-indigo-500 text-white font-semibold '
                       : todayFlag
-                        ? 'bg-blue-50 text-blue-600 font-semibold hover:bg-blue-100'
+                        ? 'bg-indigo-50 text-indigo-600 font-semibold hover:bg-indigo-100'
                         : 'text-gray-700 hover:bg-gray-100'
                   }`}>
                   {d}
@@ -141,7 +143,7 @@ export default function DatePicker({ value, onChange, placeholder = '选择日�
 
           {/* Footer */}
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
-            <button type="button" onClick={() => { onChange(''); setOpen(false); }}
+            <button type="button" onClick={() => { onChange(''); setOpen(false); containerRef.current?.querySelector('button')?.focus({ preventScroll: true }); }}
               className="text-xs text-gray-400 hover:text-gray-600 transition-colors">
               清除
             </button>
@@ -149,8 +151,9 @@ export default function DatePicker({ value, onChange, placeholder = '选择日�
               const t = new Date();
               onChange(`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`);
               setOpen(false);
+              containerRef.current?.querySelector('button')?.focus({ preventScroll: true });
             }}
-              className="text-xs px-3 py-1.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors">
+              className="text-xs px-3 py-1.5 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition-colors">
               今天
             </button>
           </div>

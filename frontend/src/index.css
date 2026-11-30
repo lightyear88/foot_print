@@ -1,692 +1,210 @@
 @import "leaflet/dist/leaflet.css";
 @import "leaflet.markercluster/dist/MarkerCluster.css";
 @import "leaflet.markercluster/dist/MarkerCluster.Default.css";
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================================
-   设计 token
-   颜色走 Tailwind，这里只收敛「形状 / 层次 / 节奏」这类
-   散落在各个组件里的魔法值，避免同类元素在不同页面各写一套。
-   ============================================================ */
+/* Visual + motion contract. See docs/design-system.md. */
 :root {
-  --fp-radius-sm: 10px;
-  --fp-radius: 14px;
-  --fp-radius-lg: 20px;
-
-  --fp-ring: 0 0 0 1px rgba(15, 23, 42, 0.05);
-  --fp-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --fp-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
-  --fp-shadow-md: 0 2px 6px rgba(15, 23, 42, 0.06), 0 12px 28px -10px rgba(15, 23, 42, 0.14);
-  --fp-shadow-lg: 0 4px 12px rgba(15, 23, 42, 0.08), 0 24px 48px -16px rgba(15, 23, 42, 0.18);
-
-  --fp-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --fp-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-
-  --fp-brand: #4f46e5;
-  --fp-brand-soft: #eef2ff;
+  color-scheme: light;
+  --fp-bg: #f7f8fa; --fp-surface: #fff; --fp-subtle: #f2f4f7;
+  --fp-text: #20232d; --fp-muted: #626977; --fp-faint: #747c8b; --fp-border: #e4e7ec;
+  --fp-brand: #4f46e5; --fp-brand-hover: #4338ca; --fp-brand-soft: #eef0ff;
+  --fp-success: #15805d; --fp-success-soft: #edf8f2;
+  --fp-danger: #c93838; --fp-danger-soft: #fff1f0;
+  --fp-warning: #986319; --fp-warning-soft: #fff8eb;
+  --fp-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --fp-text-xs: 12px; --fp-text-sm: 13px; --fp-text-base: 14px; --fp-text-lg: 16px; --fp-text-title: 24px; --fp-text-metric: 28px;
+  --fp-space-1: 4px; --fp-space-2: 8px; --fp-space-3: 12px; --fp-space-4: 16px;
+  --fp-space-5: 20px; --fp-space-6: 24px; --fp-space-8: 32px; --fp-space-10: 40px;
+  --fp-radius-sm: 6px; --fp-radius: 8px; --fp-radius-lg: 12px;
+  --fp-ring: 0 0 0 3px #4f46e51f;
+  --fp-shadow-xs: 0 1px 2px #20232d08;
+  --fp-shadow-sm: 0 1px 3px #20232d08, 0 2px 6px #20232d03;
+  --fp-shadow-md: 0 4px 16px -4px #20232d16, 0 1px 3px #20232d0a;
+  --fp-shadow-lg: 0 16px 48px -12px #20232d2e, 0 4px 12px #20232d0a;
+  --fp-duration-hover: 160ms; --fp-duration: 220ms; --fp-duration-overlay: 280ms; --fp-stagger: 40ms;
+  --fp-ease: cubic-bezier(0.2, 0, 0, 1);
 }
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { margin: 0; font-family: var(--fp-font); font-size: var(--fp-text-base); line-height: 1.6; color: var(--fp-text); background: var(--fp-bg); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+button, input, textarea, select { font: inherit; }
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--fp-brand); outline-offset: 3px; }
+.fp-input:focus-visible { outline: none; }
+::selection { background: #e2e4fd; }
+@layer components {
+  .fp-card { background: var(--fp-surface); border: 1px solid var(--fp-border); border-radius: var(--fp-radius-lg); box-shadow: var(--fp-shadow-xs); }
+  .fp-surface { background: #fffffff5; border: 1px solid var(--fp-border); box-shadow: var(--fp-shadow-md); }
+  .fp-num { font-variant-numeric: tabular-nums; }
+  .fp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 8px 14px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); font-size: var(--fp-text-sm); font-weight: 500; line-height: 20px; white-space: nowrap; background: white; color: var(--fp-text); box-shadow: var(--fp-shadow-xs); }
+  .fp-btn-primary { color: white; background: var(--fp-brand); border-color: var(--fp-brand); }
+  .fp-btn-primary:hover:not(:disabled) { background: var(--fp-brand-hover); border-color: var(--fp-brand-hover); }
+  .fp-btn-secondary:hover:not(:disabled) { background: var(--fp-subtle); border-color: #cdd2dc; }
+  .fp-btn-ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--fp-muted); }
+  .fp-btn-ghost:hover:not(:disabled) { color: var(--fp-text); background: var(--fp-subtle); }
+  .fp-btn-danger { background: var(--fp-danger); color: white; border-color: var(--fp-danger); }
+  .fp-btn-danger:hover:not(:disabled) { background: #ae2929; border-color: #ae2929; }
+  .fp-btn-sm { min-height: 32px; padding: 5px 10px; font-size: var(--fp-text-xs); gap: 6px; }
+  .fp-btn-icon { width: 36px; min-height: 36px; padding: 8px; }
+  .fp-btn:disabled { opacity: .5; box-shadow: none; }
+  .fp-input { display: block; width: 100%; min-height: 40px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: white; color: var(--fp-text); padding: 9px 12px; font-size: var(--fp-text-sm); line-height: 20px; outline: none; transition: border-color var(--fp-duration-hover) var(--fp-ease), box-shadow var(--fp-duration-hover) var(--fp-ease); }
+  .fp-input::placeholder { color: var(--fp-faint); }
+  .fp-input:hover:not(:disabled) { border-color: #c2c8d2; }
+  .fp-input:focus { border-color: var(--fp-brand); box-shadow: var(--fp-ring); }
+  .fp-input[aria-invalid='true'] { border-color: var(--fp-danger); }
+  .fp-input:disabled { background: var(--fp-subtle); color: var(--fp-faint); cursor: not-allowed; }
+  .fp-label { display: block; font-size: var(--fp-text-sm); font-weight: 500; color: var(--fp-text); margin-bottom: 6px; }
+  .fp-hint { font-size: var(--fp-text-xs); line-height: 1.6; color: var(--fp-muted); margin-top: 6px; }
+  .fp-error { color: var(--fp-danger); }
+  .fp-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 500; color: var(--fp-muted); background: var(--fp-subtle); }
+  .fp-icon-tile { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); color: var(--fp-brand); background: var(--fp-surface); }
+  .fp-section-title { font-size: var(--fp-text-base); font-weight: 600; color: var(--fp-text); line-height: 1.5; }
+  .fp-metric { font-size: var(--fp-text-metric); line-height: 1.3; letter-spacing: -.035em; font-weight: 600; font-variant-numeric: tabular-nums; }
 }
-
-html,
-body,
-#root {
-  height: 100%;
+/* Opacity / transform entrances. Stagger is capped to avoid long waits. */
+@keyframes fpPageIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fpFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fpSlideRight { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes fpDropIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.fp-page-in, .fp-item-in { animation: fpPageIn var(--fp-duration) var(--fp-ease) backwards; }
+.fp-item-in { animation-delay: calc(clamp(0, var(--i, 0), 5) * var(--fp-stagger)); }
+.fp-slide-in-right { animation: fpSlideRight var(--fp-duration-overlay) var(--fp-ease) both; }
+.fp-drop-in { animation: fpDropIn var(--fp-duration) var(--fp-ease) both; }
+.fp-press, .fp-btn { transition: transform var(--fp-duration-hover) var(--fp-ease), background-color var(--fp-duration-hover) var(--fp-ease), color var(--fp-duration-hover) var(--fp-ease), border-color var(--fp-duration-hover) var(--fp-ease), box-shadow var(--fp-duration-hover) var(--fp-ease); }
+.fp-press:active:not(:disabled), .fp-btn:active:not(:disabled) { transform: translateY(1px); }
+.fp-hover-card { transition: transform var(--fp-duration-hover) var(--fp-ease), border-color var(--fp-duration-hover) var(--fp-ease), box-shadow var(--fp-duration-hover) var(--fp-ease); }
+@media (hover: hover) { .fp-hover-card:hover { transform: translateY(-2px); border-color: #cdd2dc; box-shadow: var(--fp-shadow-md); } }
+/* Native dialog supplies focus trapping and background inertness. */
+.fp-dialog { width: calc(100% - 32px); max-width: 440px; max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 1px solid var(--fp-border); border-radius: var(--fp-radius-lg); color: var(--fp-text); background: white; box-shadow: var(--fp-shadow-lg); overflow: auto; animation: fpPageIn var(--fp-duration-overlay) var(--fp-ease) both; }
+.fp-dialog::backdrop { background: #18202d66; animation: fpFade var(--fp-duration-overlay) var(--fp-ease) both; }
+.fp-dialog-wide { max-width: 560px; }
+.fp-dialog-drawer { flex-direction: column; width: min(360px, calc(100% - 24px)); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px); margin: 16px 16px 16px auto; animation-name: fpSlideRight; }
+.fp-dialog-drawer[open] { display: flex; }
+.fp-dialog-drawer .fp-dialog-header { flex-shrink: 0; padding-bottom: 16px; border-bottom: 1px solid var(--fp-border); }
+.fp-dialog-drawer .fp-dialog-body { flex: 1; min-height: 0; padding: 0; }
+.fp-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 24px 0; }
+.fp-dialog-body { padding: 20px 24px 24px; }
+.fp-dialog-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--fp-border); }
+.fp-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 250px; padding: 32px 20px; text-align: center; }
+.fp-state-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius-lg); background: var(--fp-bg); color: var(--fp-muted); }
+.fp-alert { display: flex; align-items: flex-start; gap: 10px; border: 1px solid #f1cccc; border-radius: var(--fp-radius); background: var(--fp-danger-soft); color: var(--fp-danger); padding: 12px 14px; font-size: var(--fp-text-sm); }
+.fp-alert-success { color: var(--fp-success); background: var(--fp-success-soft); border-color: #cce9dc; }
+@keyframes fpSkeleton { 50% { opacity: .5; } }
+.fp-skeleton { background: #e9ecf1; border-radius: var(--fp-radius); animation: fpSkeleton 1.4s ease-in-out infinite; }
+@keyframes fpToastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes fpToastOut { to { opacity: 0; transform: translateX(8px); } }
+.fp-toast { display: flex; align-items: center; gap: 10px; max-width: min(380px, calc(100vw - 32px)); padding: 12px 14px; border: 1px solid var(--fp-border); border-radius: 10px; background: white; color: var(--fp-text); box-shadow: var(--fp-shadow-md); font-size: var(--fp-text-sm); animation: fpToastIn var(--fp-duration) var(--fp-ease) both; }
+.fp-toast[data-visible='false'] { animation: fpToastOut var(--fp-duration) var(--fp-ease) both; }
+/* Chrome. Map dock geometry remains in lib/dock.ts. */
+.fp-sidebar { background: #fbfbfc; }
+.fp-nav-link { transition: background-color var(--fp-duration-hover) var(--fp-ease), color var(--fp-duration-hover) var(--fp-ease); }
+.fp-sidebar-motion { transition: width var(--fp-duration) var(--fp-ease), transform var(--fp-duration-overlay) var(--fp-ease), opacity var(--fp-duration) var(--fp-ease); }
+.fp-page-header { padding-bottom: 24px; margin-bottom: 28px; border-bottom: 1px solid var(--fp-border); }
+.fp-page-title { font-size: var(--fp-text-title); font-weight: 600; line-height: 1.35; letter-spacing: -.03em; }
+.fp-page-content { padding: 36px 36px 48px; }
+.fp-auth-panel { background: #f4f5f8; border-right: 1px solid var(--fp-border); }
+.fp-auth-map { position: relative; height: 190px; border: 1px solid #e0e3ea; border-radius: 12px; background-color: #fafbfc; background-image: linear-gradient(#e9ecf1 1px, transparent 1px), linear-gradient(90deg, #e9ecf1 1px, transparent 1px); background-size: 32px 32px; overflow: hidden; }
+.fp-auth-map > svg { position: absolute; width: 100%; height: 100%; }
+@media (max-width: 1023px) { .fp-page-content { padding: 76px 24px 32px; } }
+@media (max-width: 639px) {
+  .fp-page-content { padding: 76px 16px 24px; }
+  .fp-page-header { flex-direction: column; gap: 16px; margin-bottom: 24px; padding-bottom: 20px; }
+  .fp-page-title { font-size: 22px; }
+  [data-dock='secondary'] { left: 16px !important; top: 64px !important; width: calc(100% - 32px); max-height: calc(100dvh - 144px); }
+  [data-dock='secondary'] > div { max-height: inherit; overflow-y: auto; }
+  .fp-map-metrics { max-width: calc(100% - 64px); gap: 0; padding-left: 4px; padding-right: 4px; }
+  .fp-map-metrics .fp-map-metric { padding-left: 6px; padding-right: 6px; gap: 4px; }
+  .fp-map-metrics svg { display: none; }
+  .fp-dialog-header { padding: 20px 20px 0; }
+  .fp-dialog-body { padding: 16px 20px 20px; }
 }
-
-body {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
-    'Microsoft YaHei', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  color: #0f172a;
-  background: #f6f7f9;
-}
-
-/* 键盘可达性：只在键盘导航时显示焦点环，鼠标点击不显示 */
-:focus-visible {
-  outline: 2px solid var(--fp-brand);
-  outline-offset: 2px;
-}
-
-/* ============================================================
-   通用组件类
-   ============================================================ */
-.fp-card {
-  background: #fff;
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  border-radius: var(--fp-radius-lg);
-  box-shadow: var(--fp-shadow-sm);
-}
-
-.fp-surface {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: var(--fp-shadow-md);
-}
-
-/* 数字统一等宽，避免计数变化时宽度跳动 */
-.fp-num {
-  font-variant-numeric: tabular-nums;
-}
-
-/* ============================================================
-   动效
-   ============================================================ */
-
-/* 页面进入：轻位移 + 淡入，比直接闪现更像原生应用 */
-@keyframes fpPageIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.fp-page-in {
-  animation: fpPageIn 0.34s var(--fp-ease) both;
-}
-
-/* 列表错峰入场：配合 style={{ '--i': index }} 使用 */
-@keyframes fpItemIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.fp-item-in {
-  animation: fpItemIn 0.38s var(--fp-ease) both;
-  animation-delay: calc(var(--i, 0) * 45ms);
-}
-
-/* 面板从右侧滑入 */
-@keyframes fpSlideInRight {
-  from { opacity: 0; transform: translateX(18px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-.fp-slide-in-right {
-  animation: fpSlideInRight 0.28s var(--fp-ease) both;
-}
-
-/* 下拉/浮层向下展开 */
-@keyframes fpDropIn {
-  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-.fp-drop-in {
-  animation: fpDropIn 0.2s var(--fp-ease) both;
-}
-
-.fp-press {
-  transition: transform 0.12s var(--fp-ease), box-shadow 0.18s var(--fp-ease),
-    background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-}
-.fp-press:active {
-  transform: scale(0.97);
-}
-
+/* Timeline: measured S-shaped track, without ambient animation. */
+.fp-wind { position: relative; }
+.fp-wind-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
+.fp-wind-track { fill: none; stroke: #d9dee8; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 10; }
+.fp-wind-fill { fill: none; stroke: var(--fp-brand); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: var(--wind-len, 0); stroke-dashoffset: var(--wind-off, 0); transition: stroke-dashoffset var(--fp-duration) var(--fp-ease); }
+.fp-wind-node { fill: white; stroke: #c5cbd6; stroke-width: 2; transition: fill var(--fp-duration-hover) var(--fp-ease), stroke var(--fp-duration-hover) var(--fp-ease); }
+.fp-wind-node.is-active { fill: var(--fp-brand); stroke: white; stroke-width: 3; }
+.fp-wind-year { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 8px; background: white; border: 1px solid var(--fp-border); transition: border-color var(--fp-duration-hover) var(--fp-ease); }
+.fp-wind-year.is-active { border-color: #a5a4ea; }
+.fp-wind-year-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fp-brand); }
+.fp-wind-card { background: white; border: 1px solid var(--fp-border); border-radius: var(--fp-radius-lg); box-shadow: var(--fp-shadow-xs); overflow: hidden; transition: box-shadow var(--fp-duration-hover) var(--fp-ease), border-color var(--fp-duration-hover) var(--fp-ease); }
+.fp-wind-card:hover { border-color: #b6bdcb; box-shadow: var(--fp-shadow-sm); }
+.fp-wind-card.is-active, .fp-wind-card.is-open { border-color: #b4b2f0; }
+.fp-wind-badge { width: 42px; height: 42px; border: 1px solid #dedffc; border-radius: var(--fp-radius); flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--fp-brand); background: var(--fp-brand-soft); }
+.fp-wind-badge-num { font-size: 16px; font-weight: 600; line-height: 1; }
+.fp-wind-badge-unit { font-size: 10px; line-height: 1; margin-top: 3px; }
+.fp-wind-expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--fp-duration) var(--fp-ease); }
+.fp-wind-expand.is-open { grid-template-rows: 1fr; }
+.fp-wind-expand-inner { overflow: hidden; min-height: 0; }
+/* Palette: category colors carry meaning; minimal decoration. */
+.fp-palette { margin: 4px 0 6px; padding: 10px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-bg); }
+.fp-palette-head { display: flex; align-items: center; gap: 7px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--fp-border); }
+.fp-palette-chip { width: 20px; height: 20px; border: 2px solid white; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1px #20232d12; }
+.fp-palette-hex { font-size: 11px; font-weight: 500; color: var(--fp-muted); font-variant-numeric: tabular-nums; flex: 1; min-width: 0; }
+.fp-palette-custom { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 5px; font-size: 11px; font-weight: 500; color: var(--fp-muted); background: white; border: 1px solid var(--fp-border); cursor: pointer; flex-shrink: 0; }
+.fp-palette-custom:hover { color: var(--fp-brand); border-color: #b4b2f0; }
+.fp-palette-custom input[type='color'] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.fp-palette-group + .fp-palette-group { margin-top: 10px; }
+.fp-palette-label { font-size: 10px; font-weight: 500; color: var(--fp-muted); margin-bottom: 6px; }
+.fp-swatch { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; cursor: pointer; border: 1px solid #20232d12; transition: transform var(--fp-duration-hover) var(--fp-ease); }
+.fp-swatch:hover { transform: scale(1.06); }
+.fp-swatch svg { filter: drop-shadow(0 1px 1px #0007); }
+.fp-swatch:has(svg) { box-shadow: 0 0 0 2px white, 0 0 0 3px var(--fp-brand); }
+/* Never override Leaflet's positioning transforms. */
+.leaflet-container { width: 100%; height: 100%; background: #e8ecf1; font-family: inherit; }
+.leaflet-container a { color: var(--fp-brand); }
+.fp-pin-wrap, .fp-cluster-wrap { background: transparent; border: none; }
+.fp-pin { width: 34px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: #fff; background: linear-gradient(148deg, white 30%, color-mix(in srgb, var(--pin, #6366f1) 13%, white)); border: 1px solid var(--pin, #6366f1); box-shadow: inset 0 1px 1px #fff, 0 3px 8px #20232d35; transition: transform var(--fp-duration-hover) var(--fp-ease); }
+.fp-pin-emoji { font-size: 17px; line-height: 1; }
+.fp-pin-wrap:hover .fp-pin { transform: translateY(-2px); }
+.fp-cluster { --cluster-top: color-mix(in srgb, var(--cluster, #6366f1) 60%, #182143); --cluster-deep: color-mix(in srgb, var(--cluster, #6366f1) 43%, #11172e); position: relative; isolation: isolate; width: var(--size, 44px); height: var(--size, 44px); display: inline-flex; gap: 4px; align-items: center; justify-content: center; border-radius: 14px; color: white; font-size: var(--font, 14px); font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1; text-shadow: 0 1px 2px #10152e6b; transition: transform var(--fp-duration-hover) var(--fp-ease); }
+.fp-cluster::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #373685; background: linear-gradient(152deg, var(--cluster-top), var(--cluster-deep)); border: 1px solid #ffffff50; box-shadow: inset 0 1px 1px #fff6, 0 3px 9px #17204460; }
+.fp-cluster-count { position: relative; }
+.fp-cluster-glyph { width: 11px; height: 11px; background: #fff; opacity: .88; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1a8 8 0 0 0-8 8c0 5 8 13 8 13s8-8 8-13a8 8 0 0 0-8-8Zm0 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.fp-cluster[data-shape='pin'] { height: calc(var(--size, 44px) * .8); }
+.fp-cluster-wrap .fp-cluster[data-shape='pin'] { margin-top: calc(var(--size, 44px) * .1); }
+.fp-cluster[data-shape='pin']::after { content: ''; position: absolute; z-index: -2; bottom: -3px; left: calc(50% - 5px); width: 10px; height: 10px; border-radius: 2px; background: var(--cluster-deep, #272754); transform: rotate(45deg); }
+.fp-cluster[data-shape='stack'] { height: calc(var(--size, 44px) * .82); border-radius: 10px; }
+.fp-cluster-wrap .fp-cluster[data-shape='stack'] { margin-top: calc(var(--size, 44px) * .08); }
+.fp-cluster[data-shape='stack']::after { content: ''; position: absolute; inset: 2px 3px -4px; border-radius: inherit; background: var(--cluster-top, #343473); border: 1px solid #ffffff60; z-index: -2; }
+.fp-cluster[data-shape='hex']::before { clip-path: polygon(50% 0, 94% 23%, 94% 77%, 50% 100%, 6% 77%, 6% 23%); border-radius: 0; }
+.fp-cluster[data-shape='round'] { border-radius: 50%; }
+.fp-cluster[data-shape='round']::before { box-shadow: inset 0 0 0 3px #fff2, inset 0 1px 1px #fff6, 0 3px 9px #17204460; }
+.fp-cluster:not([data-shape='pin']) .fp-cluster-glyph { display: none; }
+@media (hover: hover) { .fp-cluster-wrap:hover .fp-cluster, .fp-cluster-wrap:focus-visible .fp-cluster { transform: translateY(-2px) scale(1.04); } }
+.marker-name-tooltip { background: #20232df5 !important; color: white !important; border: none !important; border-radius: 6px !important; padding: 5px 10px !important; font-size: 12px !important; box-shadow: var(--fp-shadow-md) !important; white-space: nowrap !important; }
+.marker-name-tooltip::before { border-top-color: #20232df5 !important; }
+.leaflet-popup-content-wrapper { border-radius: var(--fp-radius-lg) !important; box-shadow: var(--fp-shadow-lg) !important; border: 1px solid var(--fp-border) !important; padding: 0 !important; overflow: hidden; }
+.leaflet-popup-content { margin: 12px !important; line-height: 1.5 !important; font-family: inherit !important; }
+.leaflet-popup-tip { box-shadow: var(--fp-shadow-sm) !important; }
+.leaflet-popup-close-button { display: none !important; }
+.popup-content { max-height: 320px; overflow-y: auto; }
+.leaflet-control-zoom { border: 1px solid var(--fp-border) !important; border-radius: var(--fp-radius) !important; overflow: hidden; box-shadow: var(--fp-shadow-sm) !important; }
+.leaflet-control-zoom a { width: 34px !important; height: 34px !important; line-height: 34px !important; color: var(--fp-muted) !important; background: white !important; border-bottom: 1px solid var(--fp-border) !important; font-size: 17px !important; transition: background-color var(--fp-duration-hover) var(--fp-ease); }
+.leaflet-control-zoom a:hover { background: var(--fp-bg) !important; color: var(--fp-brand) !important; }
+.leaflet-control-zoom a:last-child { border-bottom: none !important; }
+.leaflet-control-attribution { background: #ffffffdb !important; border-radius: 4px 0 0 0; font-size: 10px !important; color: var(--fp-muted) !important; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #8d95a344; border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background-color: #8d95a388; }
+/* Last, including utilities. JS map/charts use lib/motion.ts. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-}
-
-/* ============================================================
-   时间轴：S 形流水轨道
-   ============================================================ */
-
-.fp-wind {
-  position: relative;
-}
-
-.fp-wind-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-  z-index: 0;
-}
-
-/* --- 轨道底纹：缓慢流动的虚线，静止时也有「水在走」的暗示 --- */
-@keyframes fpWindFlow {
-  to { stroke-dashoffset: -26; }
-}
-
-.fp-wind-track {
-  fill: none;
-  stroke: #e2e8f0;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 1 12;
-  animation: fpWindFlow 2.2s linear infinite;
-}
-
-/* --- 水位线：已滚过的部分，暖到冷的斜向渐变，末端圆头 --- */
-.fp-wind-fill {
-  fill: none;
-  stroke: url(#fpWindGrad);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-dasharray: var(--wind-len, 0);
-  stroke-dashoffset: var(--wind-off, 0);
-  transition: stroke-dashoffset 0.5s var(--fp-ease);
-}
-
-/* 首次进入：曲线从头「生长」到尾，之后交给滚动接管 */
-@keyframes fpWindGrow {
-  from { stroke-dashoffset: var(--wind-len, 0); }
-}
-.fp-wind-intro .fp-wind-fill {
-  animation: fpWindGrow 1.7s var(--fp-ease) both;
-}
-
-/* --- 轨道上的节点圆点 --- */
-.fp-wind-node {
-  fill: #fff;
-  stroke: #cbd5e1;
-  stroke-width: 2.5;
-  transition: fill 0.25s ease, stroke 0.25s ease, r 0.25s var(--fp-ease-bounce);
-}
-.fp-wind-node.is-active {
-  fill: var(--fp-brand);
-  stroke: #fff;
-  stroke-width: 3;
-}
-
-/* --- 年份里程碑：横跨在曲线上的小牌子 --- */
-.fp-wind-year {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow: var(--fp-shadow-sm);
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
-}
-.fp-wind-year.is-active {
-  border-color: rgba(79, 70, 229, 0.35);
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1), var(--fp-shadow-sm);
-}
-.fp-wind-year-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  background: linear-gradient(140deg, #818cf8, #a78bfa);
-  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.18);
-}
-
-/* --- 月份卡片 --- */
-.fp-wind-card {  background: #fff;
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  border-radius: var(--fp-radius-lg);
-  box-shadow: var(--fp-shadow-sm);
-  overflow: hidden;
-  transition: box-shadow 0.28s var(--fp-ease), border-color 0.28s ease,
-    transform 0.28s var(--fp-ease);
-}
-.fp-wind-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--fp-shadow-md);
-}
-.fp-wind-card.is-active {
-  border-color: rgba(99, 102, 241, 0.3);
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.08), var(--fp-shadow-md);
-}
-.fp-wind-card.is-open {
-  border-color: rgba(99, 102, 241, 0.22);
-  box-shadow: var(--fp-shadow-md);
-}
-
-.fp-wind-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: linear-gradient(146deg, #818cf8 0%, #6366f1 52%, #7c3aed 100%);
-  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.5),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.16),
-    0 6px 14px -4px rgba(99, 102, 241, 0.5);
-  transition: transform 0.3s var(--fp-ease-bounce);
-}
-.fp-wind-card:hover .fp-wind-badge {
-  transform: scale(1.06) rotate(-3deg);
-}
-.fp-wind-badge-num {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-}
-.fp-wind-badge-unit {
-  font-size: 9px;
-  line-height: 1;
-  margin-top: 2px;
-  opacity: 0.85;
-}
-
-/* --- 展开区域：grid 行高过渡，比 max-height 猜测值稳 --- */
-.fp-wind-expand {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.38s var(--fp-ease);
-}
-.fp-wind-expand.is-open {
-  grid-template-rows: 1fr;
-}
-.fp-wind-expand-inner {
-  overflow: hidden;
-  min-height: 0;
-}
-
-/* 滚动驱动入场：卡片/年份牌滚进视口时才浮起，比挂载即播放更符合
-   「往下翻才出现」的直觉。用 cover 而不是 entry，是因为展开后的卡片
-   可能高过视口，entry 进度永远到不了 100%，会把元素卡在半透明状态。
-   不支持该特性的浏览器退回 fp-item-in 的定时动画。 */
-@supports (animation-timeline: view()) {
-  .fp-wind .fp-item-in {
-    animation: fpItemIn linear both;
-    animation-timeline: view();
-    animation-range: cover 2% cover 22%;
-    animation-delay: 0s;
-  }
-  /* 展开中的卡片本就停在视口里，动画进度会随高度变化乱跳，直接关掉 */
-  .fp-wind .fp-item-in.is-open {
-    animation: none;
-  }
-}
-
-/* ============================================================
-   工具栏调色盘
-   ============================================================ */
-
-.fp-palette {
-  margin: 4px 0 6px;
-  padding: 8px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04),
-    0 8px 20px -10px rgba(15, 23, 42, 0.16);
-}
-
-/* --- 顶部：当前色 + hex + 系统取色器 --- */
-.fp-palette-head {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding-bottom: 7px;
-  margin-bottom: 7px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
-}
-
-.fp-palette-chip {
-  width: 20px;
-  height: 20px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.55),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(15, 23, 42, 0.24);
-}
-
-.fp-palette-hex {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
-  flex: 1;
-  min-width: 0;
-}
-
-.fp-palette-custom {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 7px;
-  border-radius: 8px;
-  font-size: 10px;
-  font-weight: 500;
-  color: #64748b;
-  background: #fff;
-  border: 1px solid rgba(15, 23, 42, 0.09);
-  box-shadow: var(--fp-shadow-xs);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
-}
-.fp-palette-custom:hover {
-  color: var(--fp-brand);
-  border-color: rgba(99, 102, 241, 0.4);
-  background: #f5f7ff;
-}
-
-/* 原生 color 控件在 Chrome 里是个 24×14 的小方块，铺满后正好当隐形触发区 */
-.fp-palette-custom input[type='color'] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: none;
-  background: transparent;
-  opacity: 0;
-  cursor: pointer;
-}
-
-/* --- 分组 --- */
-.fp-palette-group + .fp-palette-group {
-  margin-top: 8px;
-}
-
-.fp-palette-label {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: #94a3b8;
-  margin-bottom: 5px;
-  padding-left: 1px;
-}
-
-/* --- 色片：内高光做出球面感，选中态用外环 + 白色对勾 --- */
-.fp-swatch {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  cursor: pointer;
-  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.45),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(15, 23, 42, 0.16);
-  transition: transform 0.18s var(--fp-ease-bounce), box-shadow 0.18s ease;
-}
-.fp-swatch:hover {
-  transform: scale(1.14);
-  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.45),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.16), 0 4px 10px -2px rgba(15, 23, 42, 0.32);
-  z-index: 1;
-}
-
-/* 对勾加投影，浅色片（slate-200）上也能看清 */
-.fp-swatch svg {
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55));
-}
-
-.fp-swatch[title]:focus-visible,
-.fp-swatch:hover {
-  outline: none;
-}
-
-/* 选中环用 box-shadow 而非 outline，避免被相邻色片裁掉 */
-.fp-swatch:has(svg) {
-  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.45),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.16), 0 0 0 2px #fff,
-    0 0 0 3.5px var(--fp-brand), 0 4px 10px -2px rgba(79, 70, 229, 0.45);
-}
-
-/* ============================================================
-   Leaflet 覆盖层
-   ============================================================ */
-.leaflet-container {
-  width: 100%;
-  height: 100%;
-  background: #e8ecf1;
-  font-family: inherit;
-}
-.leaflet-container a {
-  color: var(--fp-brand);
-}
-
-/* --- 地点标记：白底圆形贴片 + 同色描边 + emoji ---
-   裸 emoji 直接浮在底图上，切到卫星图后与背景糊在一起；
-   加贴片既保证任何底图下都清晰，也让描边承担「分类」的视觉编码。 */
-.fp-pin-wrap {
-  background: transparent;
-  border: none;
-}
-
-.fp-pin {
-  width: 34px;
-  height: 34px;
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  border: 2px solid var(--pin, #6366f1);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18),
-    0 6px 14px -4px var(--pin-shadow, rgba(15, 23, 42, 0.4));
-  transition: transform 0.18s var(--fp-ease-bounce), box-shadow 0.18s ease;
-  will-change: transform;
-}
-
-.fp-pin-emoji {
-  font-size: 17px;
-  line-height: 1;
-  transform: translateY(0.5px);
-}
-
-.fp-pin-wrap:hover .fp-pin {
-  transform: scale(1.16) translateY(-1px);
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.2),
-    0 10px 22px -6px var(--pin-shadow, rgba(15, 23, 42, 0.5));
-  z-index: 999;
-}
-
-/* --- 聚合标记：分层质感徽章 ---
-   白环把徽章从底图里托出来，内高光/内阴影做出球面感，
-   同色投影光晕让它在密集区域也能一眼定位。 */
-.fp-cluster-wrap {
-  background: transparent;
-  border: none;
-}
-
-@keyframes fpClusterPop {
-  from { transform: scale(0.42); opacity: 0; }
-  to   { transform: scale(1); opacity: 1; }
-}
-
-.fp-cluster {
-  position: relative;
-  width: var(--size, 38px);
-  height: var(--size, 38px);
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* 上浅下深的斜向渐变做出球面感，纯色圆在浅色底图上会显得很平 */
-  background: linear-gradient(158deg, var(--cluster-lt, #a5b4fc) 0%, var(--cluster, #6366f1) 68%);
-  color: #fff;
-  font-size: var(--font, 13px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  animation: fpClusterPop 0.3s var(--fp-ease-bounce) both;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
-  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.62),
-    inset 0 -4px 8px rgba(0, 0, 0, 0.16),
-    0 0 0 3px rgba(255, 255, 255, 0.95),
-    0 5px 12px -2px var(--cluster-shadow, rgba(15, 23, 42, 0.4)),
-    0 12px 26px -8px var(--cluster-shadow, rgba(15, 23, 42, 0.4));
-  transition: transform 0.2s var(--fp-ease-bounce), box-shadow 0.2s ease;
-  will-change: transform;
-}
-
-/* 外圈虚环：暗示「这里是一簇点」，与单个地点标记区分开 */
-.fp-cluster::before {
-  content: '';
-  position: absolute;
-  inset: -7px;
-  border-radius: 9999px;
-  border: 1.5px dashed var(--cluster, #6366f1);
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.fp-cluster-count {
-  position: relative;
-  transform: translateY(-0.5px);
-}
-
-.fp-cluster-wrap:hover .fp-cluster {
-  transform: scale(1.08);
-  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.62),
-    inset 0 -4px 8px rgba(0, 0, 0, 0.16),
-    0 0 0 3px #fff,
-    0 8px 20px -2px var(--cluster-shadow, rgba(15, 23, 42, 0.55)),
-    0 18px 34px -10px var(--cluster-shadow, rgba(15, 23, 42, 0.45));
-}
-
-/* 最大档位加一圈缓慢呼吸的光环，呼应「密度高」 */
-@keyframes fpClusterPulse {
-  0%   { box-shadow: 0 0 0 0 var(--cluster-shadow, rgba(99, 102, 241, 0.4)); }
-  70%  { box-shadow: 0 0 0 12px rgba(0, 0, 0, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
-}
-.fp-cluster-lg {
-  animation: fpClusterPop 0.3s var(--fp-ease-bounce) both,
-    fpClusterPulse 2.6s ease-out 0.4s infinite;
-}
-
-/* --- 标记名称 tooltip --- */
-.marker-name-tooltip {
-  background: rgba(15, 23, 42, 0.92) !important;
-  color: #fff !important;
-  border: none !important;
-  border-radius: 8px !important;
-  padding: 4px 10px !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28) !important;
-  white-space: nowrap !important;
-}
-.marker-name-tooltip::before {
-  border-top-color: rgba(15, 23, 42, 0.92) !important;
-}
-
-/* --- 弹窗：去掉 Leaflet 默认皮肤，换成与站内一致的卡片 --- */
-.leaflet-popup-content-wrapper {
-  border-radius: var(--fp-radius) !important;
-  box-shadow: var(--fp-shadow-lg) !important;
-  border: 1px solid rgba(15, 23, 42, 0.06) !important;
-  padding: 0 !important;
-  overflow: hidden;
-}
-
-.leaflet-popup-content {
-  margin: 12px !important;
-  line-height: 1.5 !important;
-  font-family: inherit !important;
-}
-
-.leaflet-popup-tip {
-  box-shadow: var(--fp-shadow-md) !important;
-}
-
-.leaflet-popup-close-button {
-  display: none !important;
-}
-
-.popup-content {
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-/* --- 缩放控件：与站内卡片同语言 --- */
-.leaflet-control-zoom {
-  border: none !important;
-  border-radius: var(--fp-radius) !important;
-  overflow: hidden;
-  box-shadow: var(--fp-shadow-md) !important;
-}
-
-.leaflet-control-zoom a {
-  width: 34px !important;
-  height: 34px !important;
-  line-height: 34px !important;
-  color: #475569 !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
-  font-size: 17px !important;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.leaflet-control-zoom a:hover {
-  background: #fff !important;
-  color: var(--fp-brand) !important;
-}
-.leaflet-control-zoom a:last-child {
-  border-bottom: none !important;
-}
-
-.leaflet-control-attribution {
-  background: rgba(255, 255, 255, 0.72) !important;
-  backdrop-filter: blur(6px);
-  border-radius: 8px 0 0 0;
-  font-size: 10px !important;
-  color: #94a3b8 !important;
-}
-
-/* ============================================================
-   滚动条：默认隐形，hover 才显形，减少视觉噪音
-   ============================================================ */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 9999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-*:hover::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.35);
-  background-clip: padding-box;
-}
-*:hover::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.6);
-  background-clip: padding-box;
-}
-
-/* Toasts */
-.toast-custom {
-  font-size: 14px !important;
-  border-radius: 12px !important;
-  box-shadow: var(--fp-shadow-lg) !important;
-}
-
-/* 骨架屏 */
-@keyframes fpShimmer {
-  0%   { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
-}
-.fp-skeleton {
-  background: linear-gradient(90deg, #eef1f5 25%, #f7f9fb 37%, #eef1f5 63%);
-  background-size: 800px 100%;
-  animation: fpShimmer 1.4s linear infinite;
-  border-radius: 8px;
-}
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+  .fp-press:active, .fp-btn:active, .fp-hover-card:hover, .fp-pin-wrap:hover .fp-pin, .fp-cluster-wrap:hover .fp-cluster, .fp-swatch:hover { transform: none !important; }
+}
+.fp-dialog-photo { max-width: none; width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; background: #10141c; color: white; }
+.fp-dialog-photo > .fp-dialog-header { padding-top: 16px; }
+.fp-dialog-photo > .fp-dialog-header button { color: #cbd5e1; }
+.fp-dialog-photo > .fp-dialog-header button:hover { background: #273040; }
+.fp-popup-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; margin-top: 10px; }
+.fp-popup-photo { padding: 0; border: 1px solid var(--fp-border); border-radius: 6px; overflow: hidden; background: var(--fp-subtle); cursor: pointer; transition: opacity var(--fp-duration-hover) var(--fp-ease); }
+.fp-popup-photo:hover { opacity: .85; }
+.fp-popup-photo img { display: block; width: 100%; height: 48px; object-fit: cover; }
+.fp-popup-upload[aria-disabled='true'] { opacity: .5; cursor: wait !important; }

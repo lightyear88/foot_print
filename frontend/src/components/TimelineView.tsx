@@ -8,20 +8,20 @@ import {
   type CSSProperties,
 } from 'react';
 import {
-  ChevronRight,
   ChevronDown,
   Navigation,
   ChevronsDownUp,
   ChevronsUpDown,
   CircleDot,
 } from 'lucide-react';
-import type { Marker } from '../types';
+import type { Marker, Photo } from '../types';
 import { getCategory, formatLocation } from '../lib/categories';
 import { serpentinePath, clamp01 } from '../lib/curve';
 
 interface Props {
   markers: Marker[];
   onLocate: (marker: Marker) => void;
+  onViewPhotos: (photos: Photo[], index: number) => void;
 }
 
 interface CityGroup {
@@ -76,20 +76,19 @@ const MONTH_NUM = (date: string): number | null => {
  *
  * 原先是一列「圆点 + 竖线」的常规列表，信息密度够但读起来像表格。
  * 现在改成：一条蜿蜒的曲线从顶部流到底部，月份卡片左右分列挂在曲线两侧，
- * 滚动时曲线像水位一样推进，经过的节点会亮起。
+ * 滚动时曲线进度更新，经过的节点高亮；不播放常驻装饰动画。
  *
  * 曲线的锚点全部来自真实 DOM 测量（offsetTop/offsetLeft），
  * 所以展开某个月份、窗口缩放、字体加载完毕后曲线都会自动重新贴合。
  */
-export default function TimelineView({ markers, onLocate }: Props) {
+export default function TimelineView({ markers, onLocate, onViewPhotos }: Props) {
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set());
   const [expandedCities, setExpandedCities] = useState<Set<string>>(new Set());
 
   const [anchors, setAnchors] = useState<AnchorPoint[]>([]);
   const [pathLen, setPathLen] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const progressRef = useRef(0);
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [showIntro, setShowIntro] = useState(true);
   const [wide, setWide] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
   );
@@ -101,7 +100,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
   const rafMeasure = useRef(0);
 
   // ===== 分组：年 → 月 → 省/市 → 地点 =====
-  const { years, totalCities } = useMemo(() => {
+  const years = useMemo(() => {
     const sorted = [...markers].sort((a, b) => {
       if (!a.visit_date) return 1;
       if (!b.visit_date) return -1;
@@ -132,15 +131,11 @@ export default function TimelineView({ markers, onLocate }: Props) {
       }
     });
 
-    const citySet = new Set<string>();
     const yearMap = new Map<string, YearGroup>();
     for (const month of monthGroups) {
       const total =
         month.markersWithoutLocation.length +
         Array.from(month.cities.values()).reduce((s, g) => s + g.markers.length, 0);
-      month.cities.forEach(g => {
-        if (g.city && g.city !== '未知') citySet.add(g.city);
-      });
       const year = month.date === '未记录日期' ? '未记录日期' : month.date.slice(0, 4);
       if (!yearMap.has(year)) yearMap.set(year, { year, months: [], total: 0 });
       const yg = yearMap.get(year)!;
@@ -148,7 +143,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
       yg.total += total;
     }
 
-    return { years: Array.from(yearMap.values()), totalCities: citySet.size };
+    return Array.from(yearMap.values());
   }, [markers]);
 
   /**
@@ -175,8 +170,8 @@ export default function TimelineView({ markers, onLocate }: Props) {
 
   const allMonthKeys = years.flatMap(y => y.months.map(m => m.date));
   const allExpanded = allMonthKeys.length > 0 && expandedMonths.size >= allMonthKeys.length;
-  // 「未记录日期」是一个兜底分组，不算作年份，否则与页面顶部的年份统计对不上
-  const yearCount = years.filter(y => /^\d{4}$/.test(y.year)).length;
+  const activePeriod = activeKey?.slice(2);
+  const activeYear = activePeriod && (/^\d{4}/.test(activePeriod) ? activePeriod.slice(0, 4) : activePeriod);
 
   // ===== ref 收集：稳定引用，避免每次渲染都触发 detach/attach =====
   const setNode = useCallback((key: string) => {
@@ -252,11 +247,6 @@ export default function TimelineView({ markers, onLocate }: Props) {
     return () => ro.disconnect();
   }, [measure, scheduleMeasure, planSig, expandedMonths, expandedCities]);
 
-  useEffect(() => {
-    if (!showIntro) return;
-    const t = setTimeout(() => setShowIntro(false), 2000);
-    return () => clearTimeout(t);
-  }, [showIntro]);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 768px)');
@@ -295,7 +285,8 @@ export default function TimelineView({ markers, onLocate }: Props) {
       // 水位线跟到视口下沿：读过的部分应该整屏都是亮的，
       // 只推到视线中心会让首屏大半截曲线还是灰的，看不出是「流水」。
       const waterY = viewTop + viewH - 64;
-      setProgress(clamp01((waterY - tRect.top) / (tRect.height || 1)));
+      progressRef.current = clamp01((waterY - tRect.top) / (tRect.height || 1));
+      fillRef.current?.style.setProperty('--wind-off', String(pathLen * (1 - progressRef.current)));
 
       // 高亮则按视线中心判定，两者语义不同，故意分开算。
       const sightY = viewTop + viewH * 0.44;
@@ -327,7 +318,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
       target.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, [anchors]);
+  }, [anchors, pathLen]);
 
   const toggleMonth = (date: string) => {
     setExpandedMonths(prev => {
@@ -380,23 +371,17 @@ export default function TimelineView({ markers, onLocate }: Props) {
   return (
     <div>
       {/* 工具行 */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-4 text-xs text-gray-400">
-          <span>
-            共 <span className="font-semibold text-gray-600 fp-num">{markers.length}</span> 个地点
-          </span>
-          <span className="w-px h-3 bg-gray-200" />
-          <span>
-            <span className="font-semibold text-gray-600 fp-num">{yearCount}</span> 个年份
-          </span>
-          <span className="w-px h-3 bg-gray-200" />
-          <span>
-            <span className="font-semibold text-gray-600 fp-num">{totalCities}</span> 座城市
-          </span>
-        </div>
+      <div className="fp-journey-toolbar">
+        <nav aria-label="按年份浏览" className="fp-journey-yearnav">
+          {years.map(yg => <button type="button" key={yg.year} className="fp-press fp-num" data-year-link={yg.year}
+            aria-current={activeYear === yg.year ? 'date' : undefined}
+            onClick={() => nodeMap.current.get(`y:${yg.year}`)?.scrollIntoView({ block: 'start', behavior: 'instant' })}>
+            {yg.year}<span>{yg.total}</span>
+          </button>)}
+        </nav>
         <button
           onClick={toggleAll}
-          className="fp-press inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100"
+          className="fp-journey-expand-all fp-press"
         >
           {allExpanded ? (
             <ChevronsDownUp className="w-3.5 h-3.5" />
@@ -409,18 +394,11 @@ export default function TimelineView({ markers, onLocate }: Props) {
 
       <div
         ref={trackRef}
-        className={`fp-wind relative ${showIntro ? 'fp-wind-intro' : ''}`}
+        className="fp-wind relative"
       >
         {/* 轨道：常年存在的虚线 + 随滚动推进的水位线 */}
         {wide && (
           <svg className="fp-wind-svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="fpWindGrad" x1="0" y1="0" x2="0.35" y2="1">
-                <stop offset="0%" stopColor="#818cf8" />
-                <stop offset="48%" stopColor="#a78bfa" />
-                <stop offset="100%" stopColor="#f472b6" />
-              </linearGradient>
-            </defs>
             <path d={path} className="fp-wind-track" />
             <path
               ref={fillRef}
@@ -429,7 +407,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
               style={
                 {
                   '--wind-len': pathLen,
-                  '--wind-off': pathLen * (1 - progress),
+                  '--wind-off': pathLen * (1 - progressRef.current),
                 } as CSSProperties
               }
             />
@@ -456,7 +434,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
                 key={item.key}
                 ref={setNode(item.key)}
                 data-year={item.yg.year}
-                className="relative z-[1] flex justify-center py-5"
+                className="fp-journey-year relative z-[1] flex justify-center py-5"
               >
                 <div
                   className={`fp-wind-year fp-item-in ${isActive ? 'is-active' : ''}`}
@@ -484,6 +462,10 @@ export default function TimelineView({ markers, onLocate }: Props) {
           const num = MONTH_NUM(monthKey);
           const isActive = item.key === activeKey;
           const cityGroups = Array.from(month.cities.values());
+          const monthMarkers = [...cityGroups.flatMap(g => g.markers), ...month.markersWithoutLocation];
+          const representative = monthMarkers.find(m => m.photos?.length) || monthMarkers[0];
+          const monthPhotos = monthMarkers.reduce((sum, m) => sum + (m.photos?.length || 0), 0);
+          const monthCover = representative?.photos?.find(p => p.is_cover) || representative?.photos?.[0];
           const preview = [
             ...cityGroups.map(g => formatLocation(g.province, g.city)),
             ...month.markersWithoutLocation.map(m => m.name),
@@ -495,7 +477,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
             <div
               key={item.key}
               ref={setNode(item.key)}
-              className={`relative z-[1] flex py-12 ${
+              className={`fp-journey-month relative z-[1] flex ${
                 side === 'left' ? 'justify-start' : 'justify-end'
               }`}
             >
@@ -509,8 +491,9 @@ export default function TimelineView({ markers, onLocate }: Props) {
               >
                 <button
                   data-month-toggle={monthKey}
+                  aria-expanded={isExpanded}
                   onClick={() => toggleMonth(monthKey)}
-                  className="w-full flex items-center gap-3 p-3 text-left"
+                  className="fp-journey-month-heading w-full flex items-center gap-3 text-left"
                 >
                   <div className="fp-wind-badge">
                     {num === null ? (
@@ -524,26 +507,34 @@ export default function TimelineView({ markers, onLocate }: Props) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-sm font-semibold text-gray-800">
+                      <span className="fp-journey-month-title text-gray-800">
                         {num === null ? '未记录日期' : `${num} 月`}
                       </span>
-                      <span className="text-[10px] text-gray-400 fp-num">
-                        {monthTotal} 个地点
+                      <span className="fp-journey-month-count fp-num">
+                        {monthTotal} 个地点{monthPhotos > 0 ? ` · ${monthPhotos} 张照片` : ''}
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                    <p className="fp-journey-month-location truncate mt-0.5">
                       {preview || '暂无地点'}
                     </p>
                   </div>
                   <ChevronDown
-                    className={`w-4 h-4 text-gray-300 flex-shrink-0 transition-transform duration-300 ${
+                    className={`fp-journey-chevron w-4 h-4 text-gray-300 flex-shrink-0 ${
                       isExpanded ? 'rotate-180 text-indigo-400' : ''
                     }`}
                   />
                 </button>
 
+                {representative && <div className="fp-journey-peek" data-month-preview={monthKey}>
+                  {monthCover ? <button type="button" className="fp-journey-peek-photo" aria-label={`查看${representative.name}的照片`} onClick={() => onViewPhotos(representative.photos, representative.photos.indexOf(monthCover))}>
+                    <span aria-hidden="true">{getCategory(representative.icon_type).emoji}</span>
+                    <img src={monthCover.url} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+                  </button> : <span className="fp-journey-peek-icon" aria-hidden="true" style={{ color: getCategory(representative.icon_type).color, background: `${getCategory(representative.icon_type).color}0d` }}>{getCategory(representative.icon_type).emoji}</span>}
+                  <div><strong>{representative.name}</strong>{representative.description && <p>{representative.description}</p>}<span className="fp-num">{representative.visit_date?.replace(/-/g, '.') || '未记录访问日期'}{monthTotal > 1 ? ` · 还有 ${monthTotal - 1} 个地点` : ''}</span></div>
+                </div>}
+
                 <div className={`fp-wind-expand ${isExpanded ? 'is-open' : ''}`}>
-                  <div className="fp-wind-expand-inner">
+                  <div className="fp-wind-expand-inner" ref={node => { if (node) node.inert = !isExpanded; }}>
                     <div className="px-3 pb-3 pt-1 border-t border-gray-100 ml-1">
                       {cityGroups.map(loc => {
                         const cityKey = `${monthKey}|${loc.province}|${loc.city}`;
@@ -551,6 +542,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
                         return (
                           <div key={cityKey}>
                             <button
+                              aria-expanded={isCityExpanded}
                               onClick={() => toggleCity(monthKey, loc.province, loc.city)}
                               className="flex items-center gap-2 py-1.5 px-2 text-left rounded-lg w-full transition-colors hover:bg-gray-50 group"
                             >
@@ -575,6 +567,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
                                     key={m.id}
                                     marker={m}
                                     onLocate={onLocate}
+                                    onViewPhotos={onViewPhotos}
                                     indent
                                   />
                                 ))}
@@ -587,7 +580,7 @@ export default function TimelineView({ markers, onLocate }: Props) {
                       {month.markersWithoutLocation.length > 0 && (
                         <div className="pt-0.5 pb-1.5 space-y-px">
                           {month.markersWithoutLocation.map(m => (
-                            <MarkerRow key={m.id} marker={m} onLocate={onLocate} />
+                            <MarkerRow key={m.id} marker={m} onLocate={onLocate} onViewPhotos={onViewPhotos} />
                           ))}
                         </div>
                       )}
@@ -607,33 +600,28 @@ export default function TimelineView({ markers, onLocate }: Props) {
 function MarkerRow({
   marker,
   onLocate,
+  onViewPhotos,
   indent = false,
 }: {
   marker: Marker;
   onLocate: (m: Marker) => void;
+  onViewPhotos: (photos: Photo[], index: number) => void;
   indent?: boolean;
 }) {
   const cat = getCategory(marker.icon_type);
+  const cover = marker.photos?.find(p => p.is_cover) || marker.photos?.[0];
   return (
-    <button
+    <div className={`fp-journey-marker-row ${indent ? 'is-indented' : ''}`}>
+      {cover ? <button type="button" className="fp-journey-row-photo" aria-label={`查看${marker.name}的照片`} onClick={() => onViewPhotos(marker.photos, marker.photos.indexOf(cover))}>
+        <span aria-hidden="true">{cat.emoji}</span><img src={cover.url} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+      </button> : <span className="fp-journey-row-icon" style={{ backgroundColor: `${cat.color}0d` }} aria-hidden="true">{cat.emoji}</span>}
+    <button type="button"
       onClick={() => onLocate(marker)}
-      className={`w-full flex items-center gap-2.5 pr-2 py-2 rounded-xl transition-all text-left group/marker hover:bg-indigo-50/60 ${
-        indent ? 'pl-3' : 'pl-2'
-      }`}
+      className="fp-journey-locate fp-press"
     >
-      <span
-        className="w-6 h-6 rounded-lg flex items-center justify-center text-[13px] flex-shrink-0 transition-transform group-hover/marker:scale-110"
-        style={{ backgroundColor: `${cat.color}14` }}
-      >
-        {cat.emoji}
-      </span>
-      <span className="text-xs text-gray-700 truncate flex-1 group-hover/marker:text-indigo-700 transition-colors">
-        {marker.name}
-      </span>
-      <span className="inline-flex items-center gap-0.5 text-[10px] text-indigo-500 opacity-0 group-hover/marker:opacity-100 transition-opacity flex-shrink-0">
-        定位
-        <Navigation className="w-3 h-3" />
-      </span>
+      <span className="fp-journey-row-copy"><strong>{marker.name}</strong>{marker.description && <span>{marker.description}</span>}<time dateTime={marker.visit_date || undefined}>{marker.visit_date?.replace(/-/g, '.') || '未记录日期'} · {cat.label}</time></span>
+      <span className="fp-journey-locate-label">定位<Navigation className="w-3 h-3" /></span>
     </button>
+    </div>
   );
 }

@@ -1,0 +1,88 @@
+/* Travel journal presentation. Grouping, track geometry and location actions stay shared. */
+.fp-journey { background: var(--fp-bg); }
+.fp-journey .fp-page-title { font-size: 28px; letter-spacing: -.04em; }
+.fp-journey .fp-page-header { margin-bottom: 28px; }
+.fp-journey-overview { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: stretch; gap: 32px; padding: 26px; margin-bottom: 24px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius-lg); background: var(--fp-surface); box-shadow: var(--fp-shadow-xs); }
+.fp-journey-intro { min-width: 0; align-self: center; }
+.fp-journey-eyebrow { color: var(--fp-faint); font-size: 10px; font-weight: 500; letter-spacing: .14em; }
+.fp-journey-intro h2 { font-size: 27px; line-height: 1.4; font-weight: 500; letter-spacing: -.04em; margin-top: 10px; }
+.fp-journey-intro h2 > span { color: var(--fp-brand); }
+.fp-journey-date { font-size: 12px; color: var(--fp-muted); margin-top: 9px; }
+.fp-journey-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+.fp-journey-metrics > div { display: flex; flex-direction: column; gap: 3px; }
+.fp-journey-metrics strong { font-size: 28px; font-weight: 500; line-height: 1.3; letter-spacing: -.035em; }
+.fp-journey-metrics span { font-size: 11px; color: var(--fp-muted); }
+.fp-journey-undated { font-size: 11px; color: var(--fp-faint); margin-top: 14px; }
+.fp-journey-feature { position: relative; min-height: 196px; overflow: hidden; border-radius: var(--fp-radius); background: var(--fp-subtle); text-align: left; }
+.fp-journey-feature > img { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; }
+.fp-journey-feature-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-size: 42px; }
+.fp-journey-feature::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 32%, #172033c9); pointer-events: none; }
+.fp-journey-feature-caption { position: absolute; bottom: 14px; left: 16px; right: 16px; z-index: 1; color: white; }
+.fp-journey-feature-caption small { display: block; font-size: 10px; color: #ffffffc4; }
+.fp-journey-feature-caption strong { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; margin-top: 3px; }
+.fp-journey-feature-caption > span { display: block; font-size: 11px; color: #ffffffc4; margin-top: 3px; }
+.fp-journey-feature-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 22px; gap: 12px; background: var(--fp-bg); border: 1px solid var(--fp-border); border-radius: var(--fp-radius); color: var(--fp-muted); }
+.fp-journey-feature-empty strong { color: var(--fp-text); font-size: 14px; font-weight: 500; }
+.fp-journey-feature-empty span { font-size: 12px; line-height: 1.8; }
+.fp-journey-toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; margin-bottom: 8px; border-bottom: 1px solid var(--fp-border); background: var(--fp-bg); }
+.fp-journey-yearnav { display: flex; align-items: center; gap: 5px; min-width: 0; overflow-x: auto; }
+.fp-journey-yearnav > button { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: var(--fp-radius-sm); color: var(--fp-muted); font-size: 12px; white-space: nowrap; }
+.fp-journey-yearnav > button > span { font-size: 10px; color: var(--fp-faint); }
+.fp-journey-yearnav > button:hover { background: var(--fp-subtle); color: var(--fp-text); }
+.fp-journey-yearnav > button[aria-current='date'] { background: var(--fp-brand-soft); color: var(--fp-brand); }
+.fp-journey-expand-all { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 34px; padding: 7px 10px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius-sm); background: var(--fp-surface); font-size: 11px; color: var(--fp-muted); }
+.fp-journey-expand-all:hover { color: var(--fp-text); background: var(--fp-subtle); }
+.fp-journey-year { scroll-margin-top: 72px; }
+.fp-journey-month { padding: 22px 0; }
+.fp-journey .fp-wind-year { padding: 7px 14px; }
+.fp-journey .fp-wind-year > .text-sm { font-size: 15px; font-weight: 600; }
+.fp-journey .fp-wind-card.is-active { box-shadow: var(--fp-shadow-sm); }
+.fp-journey-month-heading { padding: 16px; }
+.fp-journey-month-heading .fp-wind-badge { width: 44px; height: 46px; border: 0; }
+.fp-journey-month-heading .fp-wind-badge-num { font-size: 21px; }
+.fp-journey-month-title { font-size: 16px; font-weight: 600; }
+.fp-journey-month-count { font-size: 11px; color: var(--fp-faint); }
+.fp-journey-month-location { font-size: 11px; color: var(--fp-muted); }
+.fp-journey-chevron { transition: transform var(--fp-duration) var(--fp-ease), color var(--fp-duration-hover) var(--fp-ease); }
+.fp-journey-peek { display: flex; align-items: center; gap: 12px; padding: 0 16px 16px; }
+.fp-journey-peek-photo, .fp-journey-peek-icon { position: relative; width: 64px; height: 70px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--fp-radius); background: var(--fp-subtle); overflow: hidden; font-size: 24px; }
+.fp-journey-peek-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fp-journey-peek > div { min-width: 0; }
+.fp-journey-peek strong { display: block; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-journey-peek p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--fp-muted); font-size: 11px; line-height: 1.7; margin-top: 3px; overflow-wrap: anywhere; }
+.fp-journey-peek > div > span { display: block; color: var(--fp-faint); font-size: 10px; margin-top: 5px; }
+.fp-journey-marker-row { display: flex; gap: 9px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--fp-subtle); }
+.fp-journey-marker-row:last-child { border-bottom: 0; }
+.fp-journey-marker-row.is-indented { margin-left: 6px; }
+.fp-journey-row-photo, .fp-journey-row-icon { display: grid; place-items: center; position: relative; width: 36px; height: 42px; flex-shrink: 0; border-radius: var(--fp-radius-sm); overflow: hidden; background: var(--fp-subtle); font-size: 18px; }
+.fp-journey-row-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fp-journey-locate { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; padding: 5px 3px; text-align: left; border-radius: var(--fp-radius-sm); }
+.fp-journey-locate:hover { background: var(--fp-brand-soft); }
+.fp-journey-row-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.fp-journey-row-copy strong { font-size: 12px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fp-journey-row-copy > span { font-size: 11px; color: var(--fp-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fp-journey-row-copy > time { font-size: 10px; color: var(--fp-faint); font-variant-numeric: tabular-nums; }
+.fp-journey-locate-label { display: inline-flex; flex-shrink: 0; align-items: center; gap: 3px; color: var(--fp-muted); font-size: 10px; }
+.fp-journey-locate:hover .fp-journey-locate-label, .fp-journey-locate:focus-visible .fp-journey-locate-label { color: var(--fp-brand); }
+@media (max-width: 1023px) {
+  .fp-journey-overview { grid-template-columns: minmax(0, 1fr) 210px; gap: 24px; padding: 22px; }
+  .fp-journey-intro h2 { font-size: 23px; }
+}
+@media (max-width: 767px) {
+  .fp-journey .fp-page-title { font-size: 25px; }
+  .fp-journey .fp-page-header { flex-direction: row; align-items: flex-start; gap: 12px; margin-bottom: 20px; padding-bottom: 20px; }
+  .fp-journey .fp-page-header > div:first-child { gap: 10px; }
+  .fp-journey .fp-page-header .fp-icon-tile { display: none; }
+  .fp-journey .fp-page-header .fp-btn { margin-top: 2px; }
+  .fp-journey-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px; }
+  .fp-journey-feature { min-height: 128px; }
+  .fp-journey-feature-empty { display: none; }
+  .fp-journey-intro h2 { font-size: 23px; }
+  .fp-journey-metrics { margin-top: 16px; gap: 12px; }
+  .fp-journey-metrics strong { font-size: 25px; }
+  .fp-journey-metrics span { font-size: 10px; }
+  .fp-journey-toolbar { gap: 8px; }
+  .fp-journey-yearnav > button { padding: 7px 8px; }
+  .fp-journey-yearnav > button > span { display: none; }
+  .fp-journey-month { padding: 12px 0; }
+}

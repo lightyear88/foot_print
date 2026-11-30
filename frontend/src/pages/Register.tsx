@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Mail, Lock, User, Eye, EyeOff, Loader2, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import AuthShell, { AuthField, authInputClass, authSubmitClass } from '../components/AuthShell';
+import { FormError } from '../components/ui/Field';
 
 export default function Register() {
   const [email, setEmail] = useState('');
@@ -12,6 +13,7 @@ export default function Register() {
   const [confirmPw, setConfirmPw] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const { user, register } = useAuth();
   const navigate = useNavigate();
 
@@ -23,8 +25,10 @@ export default function Register() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    setError('');
     if (password !== confirmPw) {
-      toast.error('两次输入的密码不一致');
+      setError('两次输入的密码不一致');
       return;
     }
     setLoading(true);
@@ -33,7 +37,7 @@ export default function Register() {
       toast.success('注册成功');
       navigate('/');
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || '注册失败');
+      setError(err.response?.data?.detail || '暂时无法注册，请稍后重试');
     } finally {
       setLoading(false);
     }
@@ -58,7 +62,9 @@ export default function Register() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading}>
+        <FormError>{error}</FormError>
+        <fieldset disabled={loading} className="space-y-4">
         <AuthField label="昵称" icon={<User className="w-[18px] h-[18px]" />}>
           <input
             type="text"
@@ -66,6 +72,7 @@ export default function Register() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="怎么称呼你"
+            autoComplete="nickname"
             className={authInputClass}
           />
         </AuthField>
@@ -115,22 +122,21 @@ export default function Register() {
         </AuthField>
 
         {/* 密码规则即时反馈 */}
-        {password.length > 0 && (
-          <div className="flex gap-4 fp-item-in" style={{ ['--i' as string]: 0 }}>
+          <div className={`flex gap-4 min-h-[18px] ${password.length ? '' : 'invisible'}`} aria-live="polite">
             {rules.map(r => (
               <span
                 key={r.label}
                 className={`inline-flex items-center gap-1 text-[11px] transition-colors ${
-                  r.ok ? 'text-emerald-600' : 'text-slate-300'
+                  r.ok ? 'text-emerald-700' : 'text-slate-500'
                 }`}
               >
                 <Check className="w-3 h-3" /> {r.label}
               </span>
             ))}
           </div>
-        )}
+        </fieldset>
 
-        <button type="submit" disabled={loading} className={`${authSubmitClass} mt-2`}>
+        <button type="submit" disabled={loading} aria-busy={loading} className={`${authSubmitClass} mt-2`}>
           {loading ? (
             <span className="inline-flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" /> 注册中…

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import Button from './ui/Button';
+import { useCollapseState } from '../hooks/useCollapseState';
 
 interface Props {
   icon: ReactNode;
@@ -33,24 +35,25 @@ export default function PageShell({
   children,
   width = 'lg',
 }: Props) {
+  const [collapsed] = useCollapseState('sidebar');
   return (
     <div className="h-full overflow-y-auto" data-scroll-root="">
-      <div className={`px-6 pt-6 pb-10 mx-auto ${WIDTH_CLASS[width]}`}>
-        <header className="fp-item-in flex items-start justify-between gap-4 mb-6">
+      <div className={`fp-page-content mx-auto ${WIDTH_CLASS[width]} ${collapsed ? 'lg:!pt-[76px]' : ''}`}>
+        <header className="fp-page-header flex items-start justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center flex-shrink-0 shadow-lg shadow-indigo-200">
+            <div className="fp-icon-tile mt-0.5" aria-hidden="true">
               {icon}
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg font-semibold text-gray-800 leading-tight">{title}</h1>
+              <h1 className="fp-page-title">{title}</h1>
               {description && (
-                <p className="text-xs text-gray-400 mt-1 leading-relaxed">{description}</p>
+                <p className="text-[13px] text-[var(--fp-muted)] mt-1.5 leading-relaxed">{description}</p>
               )}
             </div>
           </div>
           {actions && <div className="flex items-center gap-2 flex-shrink-0">{actions}</div>}
         </header>
-        <div className="fp-page-in">{children}</div>
+        <div>{children}</div>
       </div>
     </div>
   );
@@ -67,12 +70,12 @@ export function GhostButton({
   icon?: ReactNode;
 }) {
   return (
-    <button
+    <Button
       onClick={onClick}
-      className="fp-press inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 hover:text-gray-800"
+      size="sm"
     >
       {icon}
       {children}
-    </button>
+    </Button>
   );
 }

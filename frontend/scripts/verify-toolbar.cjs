@@ -11,8 +11,7 @@ const { chromium } = require('playwright-core');
 
 const BASE = process.env.BASE || 'http://localhost:8000';
 const OUT = path.resolve(__dirname, '../../_ui_shots');
-const CHROME =
-  'C:/Users/QuiShui/AppData/Local/ms-playwright/chromium-1169/chrome-win/chrome.exe';
+const { CHROME } = require('./test-env.cjs');
 
 const problems = [];
 const say = (s) => console.log(s);
@@ -37,7 +36,9 @@ const run = async () => {
     await page.fill('input[type="email"]', 'admin@footprint.com');
     await page.fill('input[type="password"]', 'admin123');
     await page.click('button[type="submit"]');
-    await page.waitForSelector('[data-dock="toolbar"]', { timeout: 20000 });
+    await page.waitForSelector('[data-map-workspace]', { timeout: 20000 });
+    await page.getByRole('button',{name:'地图设置',exact:true}).click();
+    await page.waitForSelector('[data-dock="toolbar"]');
     await page.waitForTimeout(3000);
 
     // ---------- 1. 工具栏里不该再有统计 / 时间轴 ----------
@@ -73,7 +74,6 @@ const run = async () => {
       };
       return {
         basemap: read(pick('底图')),
-        search: read(pick('搜索')),
         levels: read(pick('视图层级')),
         cluster: read(pick('聚合标记')),
       };
@@ -81,7 +81,7 @@ const run = async () => {
     say('\n[2] 菜单行排版：');
     Object.entries(rows).forEach(([k, v]) => say(`    ${k.padEnd(8)} ${JSON.stringify(v)}`));
     const ref = rows.basemap;
-    ['search', 'levels', 'cluster'].forEach((k) => {
+    ['levels', 'cluster'].forEach((k) => {
       const r = rows[k];
       if (!r) return ok(false, `找不到「${k}」行`);
       ok(r.fontSize === ref.fontSize, `「${k}」字号 ${r.fontSize} ≠ 底图 ${ref.fontSize}`);
@@ -128,7 +128,7 @@ const run = async () => {
       ok(palette.groups.length === 3, `应有 3 个分组，实际 ${palette.groups.length}`);
       ok(!palette.clipped, '调色盘被容器裁切');
       ok(palette.hasColorInput, '缺少系统取色器');
-      ok(palette.radius.includes('9999'), `色片应为圆形，实际 ${palette.radius}`);
+      ok(palette.radius === '50%' || palette.radius.includes('9999'), `色片应为圆形，实际 ${palette.radius}`);
 
       // 色盘不能被工具栏裁掉，也不能超出工具栏右缘
       const panelBox = await page.evaluate(() => {

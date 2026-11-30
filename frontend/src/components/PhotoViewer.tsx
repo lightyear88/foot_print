@@ -1,113 +1,30 @@
 import { useEffect, useState } from 'react';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
-
-interface Photo {
-  id: number; url: string; original_name: string;
-}
-
-interface Props {
-  photos: Photo[];
-  index: number;
-  onClose: () => void;
-}
-
+import { ChevronLeft, ChevronRight, Loader2, ImageOff } from 'lucide-react';
+import Dialog from './ui/Dialog';
+import Button from './ui/Button';
+interface Photo { id: number; url: string; original_name: string; }
+interface Props { photos: Photo[]; index: number; onClose: () => void; }
 export default function PhotoViewer({ photos, index, onClose }: Props) {
-  const [currentIdx, setCurrentIdx] = useState(index);
-
-  const prev = () => setCurrentIdx(i => (i > 0 ? i - 1 : photos.length - 1));
-  const next = () => setCurrentIdx(i => (i < photos.length - 1 ? i + 1 : 0));
-
-  // 键盘操作：浏览大图时手不用离开键盘，Esc 直接退出
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft') prev();
-      else if (e.key === 'ArrowRight') next();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, photos.length]);
-
+  const [currentIdx, setCurrentIdx] = useState(Math.min(index, Math.max(0, photos.length - 1)));
+  const [imageState, setImageState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [retry, setRetry] = useState(0);
   const current = photos[currentIdx];
-
-  return (
-    <div
-      className="fixed inset-0 z-[3000] bg-slate-950/92 backdrop-blur-sm flex items-center justify-center animate-fade-in"
-      onClick={onClose}
-    >
-      {/* 关闭 */}
-      <button
-        onClick={onClose}
-        className="fp-press absolute top-5 right-5 p-2.5 bg-white/10 hover:bg-white/20 rounded-full text-white z-10"
-        title="关闭（Esc）"
-      >
-        <X className="w-5 h-5" />
-      </button>
-
-      {/* 计数 */}
-      <div className="absolute top-6 left-6 text-white/80 text-xs font-medium fp-num fp-surface rounded-full px-3 py-1.5 !bg-white/10 !border-white/15">
-        {currentIdx + 1} / {photos.length}
-      </div>
-
-      {/* 上一张 / 下一张 */}
-      {photos.length > 1 && (
-        <>
-          <button
-            onClick={e => { e.stopPropagation(); prev(); }}
-            className="fp-press absolute left-4 p-2.5 bg-white/10 hover:bg-white/20 rounded-full text-white"
-            title="上一张（←）"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-          <button
-            onClick={e => { e.stopPropagation(); next(); }}
-            className="fp-press absolute right-4 p-2.5 bg-white/10 hover:bg-white/20 rounded-full text-white"
-            title="下一张（→）"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
-        </>
-      )}
-
-      {/* 主图 */}
-      {current && (
-        <img
-          key={current.id}
-          src={current.url}
-          alt={current.original_name}
-          className="max-w-[88vw] max-h-[78vh] object-contain rounded-xl shadow-2xl animate-fade-in"
-          onClick={e => e.stopPropagation()}
-        />
-      )}
-
-      {/* 底部：文件名 + 缩略图 */}
-      {photos.length > 1 && (
-        <div
-          className="absolute bottom-5 left-1/2 -translate-x-1/2 max-w-[88vw] flex flex-col items-center gap-2"
-          onClick={e => e.stopPropagation()}
-        >
-          {current?.original_name && (
-            <span className="text-[11px] text-white/60 truncate max-w-full px-2">
-              {current.original_name}
-            </span>
-          )}
-          <div className="flex gap-1.5 bg-white/10 rounded-2xl px-2.5 py-2 overflow-x-auto max-w-full">
-            {photos.map((p, i) => (
-              <img
-                key={p.id}
-                src={p.url}
-                alt={p.original_name}
-                onClick={() => setCurrentIdx(i)}
-                className={`w-11 h-11 object-cover rounded-lg cursor-pointer transition-all flex-shrink-0 ${
-                  i === currentIdx
-                    ? 'ring-2 ring-white scale-105'
-                    : 'opacity-55 hover:opacity-100'
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+  const select = (i: number) => { if (i === currentIdx) return; setImageState('loading'); setCurrentIdx(i); };
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (photos.length < 2) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setImageState('loading'); setCurrentIdx(i => (i + (e.key === 'ArrowRight' ? 1 : photos.length - 1)) % photos.length); }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [photos.length]);
+  return <Dialog open title={`照片 · ${photos.length ? currentIdx + 1 : 0} / ${photos.length}`} onClose={onClose} fullscreen>
+    <div className="relative flex items-center justify-center h-[calc(100dvh-190px)] min-h-[160px]">
+      {imageState === 'loading' && current && <div role="status" className="absolute flex gap-2 items-center text-slate-300 text-xs"><Loader2 className="w-4 h-4 animate-spin" />正在加载照片…</div>}
+      {current && imageState !== 'error' && <img key={`${current.id}-${retry}`} src={current.url} alt={current.original_name} onLoad={() => setImageState('ready')} onError={() => setImageState('error')} className={`max-w-full max-h-full object-contain rounded-lg ${imageState === 'loading' ? 'opacity-0' : 'opacity-100 animate-fade-in'}`} />}
+      {(!current || imageState === 'error') && <div className="text-center text-slate-300"><ImageOff className="w-6 h-6 mx-auto mb-3" /><p className="text-sm mb-3">照片暂时无法显示</p>{current && <Button size="sm" onClick={() => { setImageState('loading'); setRetry(v => v + 1); }}>重新加载</Button>}</div>}
+      {photos.length > 1 && <><Button size="icon" variant="ghost" className="absolute left-0 sm:left-2 !bg-slate-800/80 !text-white hover:!bg-slate-700" onClick={() => select((currentIdx + photos.length - 1) % photos.length)} aria-label="上一张照片" icon={<ChevronLeft className="w-5 h-5" />} /><Button size="icon" variant="ghost" className="absolute right-0 sm:right-2 !bg-slate-800/80 !text-white hover:!bg-slate-700" onClick={() => select((currentIdx + 1) % photos.length)} aria-label="下一张照片" icon={<ChevronRight className="w-5 h-5" />} /></>}
     </div>
-  );
+    <div className="mt-4 flex flex-col items-center gap-3"><p className="text-xs text-slate-300 max-w-full truncate">{current?.original_name}</p>{photos.length > 1 && <div className="flex gap-2 overflow-x-auto max-w-full px-1 py-1">{photos.map((p, i) => <button type="button" key={p.id} onClick={() => select(i)} aria-label={`查看第 ${i + 1} 张照片`} aria-pressed={i === currentIdx} className={`fp-press flex-shrink-0 rounded-md overflow-hidden border-2 ${i === currentIdx ? 'border-white' : 'border-transparent opacity-50 hover:opacity-100'}`}><img src={p.url} alt="" className="w-10 h-10 object-cover" loading="lazy" /></button>)}</div>}</div>
+  </Dialog>;
 }

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, useCallback, memo } from 'react';
 import L from 'leaflet';
 import 'leaflet.markercluster';
+import type { ClusterStyle } from '../lib/cluster-style';
 import type { LatLng, LeafletMouseEvent } from 'leaflet';
 import api from '../api/client';
 import toast from 'react-hot-toast';
 import { Marker, Photo, Region } from '../types';
 import { getCategory, ICON_LABELS, ICON_EMOJI, ICON_COLORS } from '../lib/categories';
+import { MOTION, prefersReducedMotion, useReducedMotion } from '../lib/motion';
 
 interface Props {
   markers: Marker[];
@@ -14,6 +16,7 @@ interface Props {
   showRegionLevels: { province: boolean; city: boolean; district: boolean };
   levelColors: { province: string; city: string; district: string };
   clusterColors: { small: string; medium: string; large: string };
+  clusterStyle: ClusterStyle;
   onMapClick: (latlng: LatLng) => void;
   onMarkerClick: (marker: Marker) => void;
   onEditMarker: (marker: Marker) => void;
@@ -22,10 +25,11 @@ interface Props {
   onViewPhotos: (photos: Photo[], index: number) => void;
   center: [number, number];
   zoom: number;
+  fitRequest: number;
 }
 
 /**
- * 地点标记：白底圆形贴片 + 同色描边 + emoji。
+ * 地点标记：浅色圆角贴片 + 分类描边 + emoji。
  *
  * 早先是「裸 emoji + 文字阴影」直接浮在地图上，浅色底图勉强能看，
  * 切到卫星图后 emoji 和背景糊在一起、边界全无。加一层白色贴片把
@@ -83,13 +87,6 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-/** 将 hex 颜色提亮 amount（0-255）作为渐变的浅色端 */
-function lightenHex(hex: string, amount: number): string {
-  const r = Math.min(255, parseInt(hex.slice(1, 3), 16) + amount);
-  const g = Math.min(255, parseInt(hex.slice(3, 5), 16) + amount);
-  const b = Math.min(255, parseInt(hex.slice(5, 7), 16) + amount);
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
 
 async function loadJSON(url: string): Promise<any> {
   try { const r = await fetch(url); return r.ok ? r.json() : null; } catch { return null; }
@@ -102,18 +99,25 @@ async function loadCityGeoJSON(adcode: string): Promise<any> {
   return data;
 }
 
-function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColors, clusterColors, onMapClick, onMarkerClick, onEditMarker, onDeleteMarker, onPhotoUploaded, onViewPhotos, center, zoom }: Props) {
+function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColors, clusterColors, clusterStyle, onMapClick, onMarkerClick, onEditMarker, onDeleteMarker, onPhotoUploaded, onViewPhotos, center, zoom, fitRequest }: Props) {
+  const reducedMotion = useReducedMotion();
   const mapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+  const appearance = useRef({ clusterColors, clusterStyle });
   const provinceLayerRef = useRef<L.GeoJSON | null>(null);
   const cityLayersRef = useRef<L.GeoJSON[]>([]);
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [geometryVersion, setGeometryVersion] = useState(0);
 
   // ===== 初始化 =====
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current, { center, zoom, zoomControl: false, attributionControl: false });
+    const map = L.map(containerRef.current, { center, zoom, zoomControl: false, attributionControl: false,
+      zoomAnimation: true, fadeAnimation: !prefersReducedMotion(), markerZoomAnimation: !prefersReducedMotion(),
+      wheelDebounceTime: 55, wheelPxPerZoomLevel: 100,
+    });
     baseLayerRef.current = L.tileLayer(BASE_MAPS.gaode.url, {
       attribution: BASE_MAPS.gaode.attribution,
       maxZoom: 19,
@@ -130,7 +134,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
     mapRef.current = map;
 
     loadJSON('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json').then(geojson => {
-      if (!geojson || !mapRef.current) return;
+      if (!geojson || mapRef.current !== map) return;
       chinaGeoJSON = geojson;
       provincePolygons.clear();
       (geojson.features || []).forEach((f: any) => {
@@ -144,7 +148,7 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
         interactive: false,
         onEachFeature: (_f: any, l: any) => l.bindTooltip('', { sticky: false, opacity: 0 }),
       }).addTo(mapRef.current!);
-      updateAllLayers();
+      setGeometryVersion(version => version + 1);
     }).catch(() => {});
 
     return () => { map.remove(); mapRef.current = null; };
@@ -163,15 +167,39 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
     // ===== 响应外部 center / zoom 变化 =====
     // 首次用 setView（瞬间定位，不动画），后续用 flyTo（平滑过渡）
     const flyReadyRef = useRef(false);
+    const fittedRequestRef = useRef(0);
     useEffect(() => {
       if (!mapRef.current) return;
+      if (fitRequest !== fittedRequestRef.current && !selectedMarker) return;
       if (!flyReadyRef.current) {
         flyReadyRef.current = true;
         mapRef.current.setView(center, zoom, { animate: false });
         return;
       }
-      mapRef.current.flyTo(center, zoom, { duration: 0.8 });
-    }, [center[0], center[1], zoom]);
+      if (mapRef.current.getCenter().equals(center) && mapRef.current.getZoom() === zoom) return;
+      mapRef.current.flyTo(center, zoom, { animate: !reducedMotion, duration: MOTION.overlay / 1000 });
+    }, [center, zoom, fitRequest]);
+
+  // Explicit overview requests use the actual canvas size, including narrow screens.
+  // Keep ordinary filtering and manual panning independent of this viewport action.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !fitRequest || fitRequest === fittedRequestRef.current || !markers.length || selectedMarker) return;
+    const initial = fittedRequestRef.current === 0;
+    fittedRequestRef.current = fitRequest;
+    map.fitBounds(L.latLngBounds(markers.map(m => [m.latitude, m.longitude] as [number, number])), {
+      padding: [32, 32], maxZoom: markers.length === 1 ? 14 : 17,
+      animate: !initial && !reducedMotion, duration: MOTION.overlay / 1000,
+    });
+  }, [fitRequest, selectedMarker]);
+
+  useEffect(() => {
+    if (!mapRef.current) return;
+    mapRef.current.options.zoomAnimation = !reducedMotion;
+    mapRef.current.options.fadeAnimation = !reducedMotion;
+    mapRef.current.options.markerZoomAnimation = !reducedMotion;
+    if (reducedMotion) mapRef.current.stop();
+  }, [reducedMotion]);
 
   // ===== 底图切换 =====
   const switchBaseMap = useCallback((key: string) => {
@@ -383,37 +411,52 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
     }
   }, [markers, regions, showRegionLevels, levelColors, clearCityLayers]);
 
-  useEffect(() => { updateAllLayers(); }, [updateAllLayers]);
+  useEffect(() => { updateAllLayers(); }, [updateAllLayers, geometryVersion]);
+
+  useEffect(() => {
+    appearance.current = { clusterColors, clusterStyle };
+    clusterRef.current?.refreshClusters();
+  }, [clusterColors, clusterStyle]);
 
   // ===== 标记点图层：始终显示 + 聚合 =====
   useEffect(() => {
-    if (!mapRef.current || !markerLayerRef.current) return;
+    const map = mapRef.current;
+    if (!map || !markerLayerRef.current) return;
     markerLayerRef.current.clearLayers();
+    clusterRef.current = null;
     if (markers.length === 0) return;
 
     if (markers.length > 10) {
-      const cluster = (L as any).markerClusterGroup({
+      let clickZoomPending = false;
+      const releaseClickZoom = () => { clickZoomPending = false; };
+      const cluster = L.markerClusterGroup({
+        animate: !reducedMotion,
         maxClusterRadius: 55,
         spiderfyOnMaxZoom: false,
+        spiderfyDistanceMultiplier: 1.2,
+        spiderLegPolylineOptions: { className: 'fp-spider-leg', interactive: false, weight: 1.25, color: '#576586', opacity: 0.48 },
         showCoverageOnHover: false,
         zoomToBoundsOnClick: false,
-        iconCreateFunction: (c: any) => {
+        iconCreateFunction: c => {
           const count = c.getChildCount();
-          let color: string, size: number, font: number, tier: string;
-          if (count > 50) {
-            size = 52; font = 16; color = clusterColors.large;  tier = 'lg';
-          } else if (count > 15) {
-            size = 44; font = 14; color = clusterColors.medium; tier = 'md';
-          } else {
-            size = 38; font = 13; color = clusterColors.small;  tier = 'sm';
-          }
-          // 徽章的实际视觉尺寸交给 CSS 的自定义属性，样式与配色都在 index.css 里定义，
-          // 便于统一处理渐变、内高光、外环、同色光晕与弹入动画。
+          const tier = count > 50 ? 'large' : count > 15 ? 'medium' : 'small';
+          const size = count > 999 ? 64 : tier === 'large' ? 54 : tier === 'medium' ? 48 : 44;
+          const { clusterColors: colors, clusterStyle: shape } = appearance.current;
+          const badge = document.createElement('div');
+          badge.className = 'fp-cluster';
+          badge.dataset.shape = shape;
+          badge.style.setProperty('--cluster', colors[tier] ?? '#6366f1');
+          badge.style.setProperty('--size', size + 'px');
+          badge.style.setProperty('--font', (count > 999 ? 11 : count > 99 ? 12 : 14) + 'px');
+          const glyph = document.createElement('span');
+          glyph.className = 'fp-cluster-glyph';
+          glyph.setAttribute('aria-hidden', 'true');
+          const label = document.createElement('span');
+          label.className = 'fp-cluster-count';
+          label.textContent = String(count);
+          badge.append(glyph, label);
           return L.divIcon({
-            html: `<div class="fp-cluster fp-cluster-${tier}"
-              style="--cluster:${color};--cluster-lt:${lightenHex(color, 38)};--cluster-shadow:${hexToRgba(color, 0.55)};--size:${size}px;--font:${font}px">
-              <span class="fp-cluster-count">${count}</span>
-            </div>`,
+            html: badge,
             className: 'fp-cluster-wrap',
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2],
@@ -421,36 +464,23 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
         },
       });
 
-      // 自定义聚合点击：平滑飞到最佳视角
-      cluster.on('clusterclick', (e: any) => {
-        const childMarkers = e.layer.getAllChildMarkers();
-        if (childMarkers.length === 1) {
-          // 单个标记：直接展开
-          const m = childMarkers[0];
-          const latlng = m.getLatLng();
-          mapRef.current?.flyTo([latlng.lat, latlng.lng], 16, { duration: 1.0 });
-          // 动画结束后强制重绘瓦片（解决国际地图切底图后点击聚合不加载的问题）
-          setTimeout(() => mapRef.current?.invalidateSize(), 1100);
-          m.fire('click');
-          return;
-        }
-        // 少量标记（≤3 个）：用 spiderfy 展开避免重叠无法点击
-        if (childMarkers.length <= 3) {
-          e.layer.spiderfy();
-          return;
-        }
-        // 多个标记：飞到最佳范围
-        const group = L.featureGroup(childMarkers);
+      cluster.on('clusterclick', (event: L.LeafletEvent & { layer: L.MarkerCluster }) => {
+        const classes = map.getPane('mapPane')?.classList;
+        if (clickZoomPending || classes?.contains('leaflet-zoom-anim') || classes?.contains('leaflet-cluster-anim')) return;
+        const group = event.layer;
         const bounds = group.getBounds();
-        if (bounds.isValid() && mapRef.current) {
-          mapRef.current.flyToBounds(bounds, {
-            padding: [50, 50],
-            maxZoom: 16,
-            duration: 1.2,
-          });
-          // 动画结束后强制重绘瓦片
-          setTimeout(() => mapRef.current?.invalidateSize(), 1300);
+        const current = map.getZoom();
+        if (group.getChildCount() <= 3 || current >= map.getMaxZoom() ||
+          bounds.getNorthEast().equals(bounds.getSouthWest())) {
+          group.spiderfy();
+          return;
         }
+        // One native zoom; the cluster layer then interpolates its split/merge.
+        const target = Math.min(map.getMaxZoom(), current + 3,
+          Math.max(current + 1, map.getBoundsZoom(bounds, false, L.point(100, 100))));
+        clickZoomPending = true;
+        map.once('zoomend', releaseClickZoom);
+        map.setView(bounds.getCenter(), target, { animate: !prefersReducedMotion() });
       });
       markers.forEach(m => {
         const mk = L.marker([m.latitude, m.longitude], { icon: createIcon(m.icon_type) });
@@ -461,6 +491,8 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
         cluster.addLayer(mk);
       });
       markerLayerRef.current.addLayer(cluster);
+      clusterRef.current = cluster;
+      return () => { map.off('zoomend', releaseClickZoom); };
     } else {
       markers.forEach(m => {
         const mk = L.marker([m.latitude, m.longitude], { icon: createIcon(m.icon_type) });
@@ -471,9 +503,14 @@ function MapView({ markers, regions, selectedMarker, showRegionLevels, levelColo
         markerLayerRef.current!.addLayer(mk);
       });
     }
-  }, [markers, clusterColors]);
+  }, [markers, reducedMotion]);
 
   return <div className="relative w-full h-full"><div ref={containerRef} className="w-full h-full" /></div>;
+}
+
+// Text is inserted into a Leaflet HTML popup, so escape it at the presentation boundary.
+function escapeHTML(value: string): string {
+  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
 
 // ===== 弹窗 =====
@@ -489,37 +526,38 @@ function createPopupContent(marker: Marker, onEdit: (m: Marker) => void, onDelet
   c.style.minWidth = '240px';
 
   const photos = marker.photos || [];
-  const pg = photos.length > 0 ? `<div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:4px;">${photos.map((p: Photo, i: number) => `<img src="${p.url}" alt="${p.original_name}" style="width:100%;height:48px;object-fit:cover;border-radius:6px;cursor:pointer;transition:transform .15s;" onmouseover="this.style.transform='scale(1.06)'" onmouseout="this.style.transform='scale(1)'" />`).join('')}</div>` : '';
+  const pg = photos.length > 0 ? `<div class="fp-popup-photos">${photos.map((p: Photo, i: number) => `<button type="button" class="fp-popup-photo" aria-label="查看照片 ${i + 1}"><img src="${escapeHTML(p.url)}" alt="${escapeHTML(p.original_name)}" loading="lazy" decoding="async" /></button>`).join('')}</div>` : '';
+
   const uid = `pu-${marker.id}`;
   const locStr = (marker.province || marker.city) ? `${marker.province || ''} ${marker.city || ''}`.trim() : '';
 
-  c.innerHTML = `<div style="font-family:system-ui,-apple-system,sans-serif;">
+  c.innerHTML = `<div style="font-family:var(--fp-font);">
     <!-- 顶部色条 -->
-    <div style="height:3px;background:linear-gradient(90deg,${color},${color}cc);margin:-12px -12px 10px;border-radius:4px 4px 0 0;"></div>
+    <div style="height:3px;background:${color};margin:-12px -12px 10px;border-radius:4px 4px 0 0;"></div>
     <!-- 标题行：emoji + 名称 + 操作按钮 -->
     <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;">
       <div style="width:40px;height:40px;border-radius:10px;background:${color}15;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">${emoji}</div>
       <div style="flex:1;min-width:0;">
-        <h3 style="font-weight:600;font-size:15px;color:#1e293b;margin:0;line-height:1.4;">${marker.name}</h3>
+        <h3 style="font-weight:600;font-size:15px;color:#1e293b;margin:0;line-height:1.4;">${escapeHTML(marker.name)}</h3>
         <div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap;">
           <span style="font-size:10px;padding:1px 6px;border-radius:6px;background:${color}15;color:${color};font-weight:500;">${label}</span>
-          ${locStr ? `<span style="font-size:10px;color:#94a3b8;">📍 ${locStr}</span>` : ''}
+          ${locStr ? `<span style="font-size:10px;color:var(--fp-faint);">📍 ${escapeHTML(locStr)}</span>` : ''}
         </div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
-        <button class="eb" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border:none;border-radius:6px;cursor:pointer;color:#64748b;transition:all .15s;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'" title="编辑">
+        <button class="eb" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border:none;border-radius:6px;cursor:pointer;color:#64748b;transition:background-color var(--fp-duration-hover) var(--fp-ease);" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'" title="编辑">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
-        <button class="db" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:#fef2f2;border:none;border-radius:6px;cursor:pointer;color:#ef4444;transition:all .15s;" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#fef2f2'" title="删除">
+        <button class="db" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:#fef2f2;border:none;border-radius:6px;cursor:pointer;color:#ef4444;transition:background-color var(--fp-duration-hover) var(--fp-ease);" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#fef2f2'" title="删除">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         </button>
       </div>
     </div>
-    ${marker.description ? `<p style="font-size:12px;color:#64748b;margin:0 0 8px;line-height:1.5;padding:6px 8px;background:#f8fafc;border-radius:6px;">${marker.description}</p>` : ''}
-    ${marker.visit_date ? `<p style="font-size:11px;color:#94a3b8;margin:0 0 8px;">📅 ${marker.visit_date}</p>` : ''}
+    ${marker.description ? `<p style="font-size:12px;color:#64748b;margin:0 0 8px;line-height:1.5;padding:6px 8px;background:#f8fafc;border-radius:6px;">${escapeHTML(marker.description)}</p>` : ''}
+    ${marker.visit_date ? `<p style="font-size:11px;color:var(--fp-faint);margin:0 0 8px;">📅 ${escapeHTML(marker.visit_date)}</p>` : ''}
     ${pg}
     <div style="margin-top:10px;display:flex;gap:6px;">
-      <label for="${uid}" style="flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px;background:linear-gradient(135deg,${color},${color}dd);color:#fff;border-radius:8px;font-size:12px;cursor:pointer;transition:all .15s;font-weight:500;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">
+      <label for="${uid}" role="button" tabindex="0" class="fp-popup-upload" style="flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px;background:var(--fp-brand);color:#fff;border-radius:8px;font-size:12px;cursor:pointer;transition:background-color var(--fp-duration-hover) var(--fp-ease);font-weight:500;" >
         📷 上传照片
       </label>
       <input type="file" id="${uid}" accept="image/*" multiple style="display:none;"/>
@@ -530,9 +568,12 @@ function createPopupContent(marker: Marker, onEdit: (m: Marker) => void, onDelet
     c.querySelector('.eb')?.addEventListener('click', () => onEdit(marker));
     c.querySelector('.db')?.addEventListener('click', () => onDelete(marker.id));
     const inp = c.querySelector(`#${uid}`) as HTMLInputElement;
+    const upload = c.querySelector('.fp-popup-upload') as HTMLElement;
+    upload?.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !inp.disabled) { e.preventDefault(); inp.click(); } });
     inp?.addEventListener('change', async e => {
       const fs = (e.target as HTMLInputElement).files; if (!fs?.length) return;
-      const loadingToast = toast.loading('上传中...');
+      inp.disabled = true; upload.setAttribute('aria-busy', 'true'); upload.setAttribute('aria-disabled', 'true');
+      const loadingToast = toast.loading('正在上传照片…');
       try {
         for (let i = 0; i < fs.length; i++) {
           const fd = new FormData(); fd.append('file', fs[i]);
@@ -544,15 +585,11 @@ function createPopupContent(marker: Marker, onEdit: (m: Marker) => void, onDelet
       } catch {
         toast.dismiss(loadingToast);
         toast.error('上传失败，请重试');
-      }
+      } finally { inp.disabled = false; inp.value = ''; upload.removeAttribute('aria-busy'); upload.removeAttribute('aria-disabled'); }
     });
-    if (photos.length > 0) {
-      const imgs = c.querySelectorAll('.popup-content img, img[alt]');
-      // attach to photo grid images specifically
-      c.querySelectorAll('img').forEach((img, i) => {
-        img.addEventListener('click', () => onViewPhotos(photos, i));
-      });
-    }
+    c.querySelectorAll('.fp-popup-photo').forEach((button, i) => {
+      button.addEventListener('click', () => onViewPhotos(photos, i));
+    });
   }, 0);
   return c;
 }
