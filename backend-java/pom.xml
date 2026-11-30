@@ -13,7 +13,7 @@
 
     <groupId>com.trailmark</groupId>
     <artifactId>footprint-backend</artifactId>
-    <version>1.0.0</version>
+    <version>0.2.0</version>
     <name>footprint-backend</name>
     <description>履痕 TrailMark 后端 —— 旅途足迹管理系统</description>
 
