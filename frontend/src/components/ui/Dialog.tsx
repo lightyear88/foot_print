@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import Button from './Button';
 
-export default function Dialog({ open, title, description, children, onClose, busy = false, wide = false, alert = false, fullscreen = false, drawer = false }: {
+export default function Dialog({ open, title, description, children, onClose, busy = false, wide = false, alert = false, fullscreen = false, drawer = false, compact = false }: {
   open: boolean; title: string; description?: string; children: ReactNode;
-  onClose: () => void; busy?: boolean; wide?: boolean; alert?: boolean; fullscreen?: boolean; drawer?: boolean;
+  onClose: () => void; busy?: boolean; wide?: boolean; alert?: boolean; fullscreen?: boolean; drawer?: boolean; compact?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -20,7 +20,7 @@ export default function Dialog({ open, title, description, children, onClose, bu
     return () => { dialog.close(); if (trigger?.isConnected) trigger.focus({ preventScroll: true }); };
   }, [open]);
   if (!open) return null;
-  return createPortal(<dialog ref={ref} className={`fp-dialog ${wide ? 'fp-dialog-wide' : ''} ${fullscreen ? 'fp-dialog-photo' : ''} ${drawer ? 'fp-dialog-drawer' : ''}`}
+  return createPortal(<dialog ref={ref} className={`fp-dialog ${wide ? 'fp-dialog-wide' : ''} ${compact ? 'fp-dialog-compact' : ''} ${fullscreen ? 'fp-dialog-photo' : ''} ${drawer ? 'fp-dialog-drawer' : ''}`}
     role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={titleId}
     aria-describedby={description ? descId : undefined} aria-busy={busy || undefined}
     onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}

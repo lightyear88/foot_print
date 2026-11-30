@@ -171,7 +171,7 @@ async function run() {
  });
  await test('标记表单：焦点隔离、POI 异常与键盘选择、日历、保存契约',async()=>{
   await page.getByRole('button',{name:'添加标记',exact:true}).click();
-  const dialog=page.getByRole('dialog',{name:'添加标记点',exact:true});await visible(dialog);
+  const dialog=page.getByRole('dialog',{name:'记下这一站',exact:true});await visible(dialog);
   assert(await page.evaluate(()=>document.activeElement.closest('dialog')!==null));
   for(let i=0;i<22;i++) await page.keyboard.press('Tab');
   assert(await page.evaluate(()=>document.activeElement.closest('dialog')!==null),'focus escaped modal');
@@ -300,7 +300,7 @@ async function run() {
   const journalBox=await journal.boundingBox();assert(journalBox.x>=0&&journalBox.x+journalBox.width<=390&&journalBox.height<=844);
   await journal.locator('[data-marker-id]').first().click();await hidden(journal);
   assert(await page.getByRole('button',{name:'最近足迹',exact:true}).evaluate(el=>el===document.activeElement),'journal did not restore focus');
-  await page.getByRole('button',{name:'添加标记',exact:true}).click();const box=await page.getByRole('dialog',{name:'添加标记点',exact:true}).boundingBox();assert(box.x>=0&&box.x+box.width<=390&&box.height<=844);await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'添加标记',exact:true}).click();const box=await page.getByRole('dialog',{name:'记下这一站',exact:true}).boundingBox();assert(box.x>=0&&box.x+box.width<=390&&box.height<=844);await page.keyboard.press('Escape');
  });
  await test('注册与移动登录：密码校验、标签和稳定排版',async()=>{
   const anon=await browser.newContext({viewport:{width:390,height:844}});await installFixtures(anon);const p=await openPage(anon,'/register');await visible(p.getByRole('heading',{name:'创建账号'}));

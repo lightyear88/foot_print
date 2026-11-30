@@ -93,7 +93,7 @@ async function run() {
     }
     await page.getByRole('button', { name: '关闭搜索' }).click();
     await page.getByRole('button', { name: '添加标记', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: '添加标记点', exact: true });
+    const dialog = page.getByRole('dialog', { name: '记下这一站', exact: true });
     await dialog.waitFor();
     assert.equal(await dialog.locator('[aria-pressed]').count(), 10);
     await screenshot('marker-form');
