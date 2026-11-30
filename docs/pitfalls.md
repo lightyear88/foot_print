@@ -56,13 +56,22 @@
 - 内容区是 `overflow-y-auto` 的滚动容器，**颜色面板一律内联铺开**，
   不要用 `absolute` 浮层，另一轴会被强制成 auto，浮层必被裁。
 - 调色盘「推荐」组前三位必须与 `Home.tsx` 的 `levelColors` / `clusterColors` 默认值一致。
+- 表单类弹窗用 `<Dialog compact>`（420px）：`.fp-dialog-compact` 只缩留白，不缩触控尺寸。
+  分类选择用 `.fp-choice`（46px 方块），一屏能放下 10 个。
 
 ---
 
 ## 5. 地图
 
+- **行政区边界不能由浏览器直连 DataV**：`geo.datav.aliyun.com/..._full.json` 在浏览器里会返回
+  403（对方按来源拦截），表现为「省市区图层整层不出现，地图上只有点」。必须走后端代理
+  `GET /api/geo/{adcode}`（`GeoJsonService`，进程内缓存 + 7 天浏览器缓存）。
 - 省界 GeoJSON 是异步资源：晚到时不能用旧足迹快照渲染，资源就绪后要按当前标记重刷；
   组件卸载后不要再接收旧请求结果（有 `cancelled` 标记）。
+- 命中判断要遍历**所有**多边形环：DataV 的省界几乎都是 `MultiPolygon`，只看第一个多边形
+  会漏掉沿海岛屿上的标记（`containsPoint` / `boundsOf`）。
+- 图层刷新是异步的：连续切层级时用 `layerToken` 丢弃上一轮结果，否则旧请求会在
+  `clearCityLayers` 之后又把图层加回来。
 - 聚合样式（图钉 / 叠片 / 六角 / 圆章）只换图标，不要重跑聚合逻辑；
   缩放衔接复用 Leaflet 原生缩放 + markercluster 拆合。
 - 概览卡宽度、聚合样式记在 localStorage，键名沿用：

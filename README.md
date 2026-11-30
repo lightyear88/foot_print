@@ -151,10 +151,17 @@
 - **页面样式分层**：全屏地图浮层在 `styles/atlas.css`，时间轴在 `styles/journey.css`，
   统计在 `styles/insights.css`；展示组件为 `AtlasHeader`、`AtlasMapBar`、`AtlasJournal`
 
-### 用户系统
+### 用户与数据
 
 JWT 认证（注册 / 登录 / 资料与密码修改）、管理员面板（用户管理、系统配置、操作日志）、
 Token 7 天过期。
+
+数据按账号隔离：每个账号只看到自己的足迹、照片与行政区。管理员可以在「系统管理」里：
+
+- **新建用户**：填邮箱、昵称、初始密码，可勾选设为管理员；
+- **导入 / 转移足迹**：把某个账号的全部足迹、照片、行政区给到另一个账号。
+  「复制」会让两边都保留（照片文件也复制成新文件名，互不影响），
+  「转移」则改挂归属，源账号不再拥有。
 
 ---
 
@@ -413,6 +420,8 @@ foot_print/
 | 方法 | 路径 | 说明 | 认证 |
 |------|------|------|------|
 | GET | `/api/admin/users` | 用户列表 | 管理员 |
+| POST | `/api/admin/users` | 新建账号（`email` / `username` / `password` / `is_admin`） | 管理员 |
+| POST | `/api/admin/users/{id}/transfer-data` | 把某账号数据导入该用户（`source_user_id` + `mode=copy\|move`） | 管理员 |
 | PUT | `/api/admin/users/{id}/toggle-active` | 启用/禁用 | 管理员 |
 | PUT | `/api/admin/users/{id}/toggle-admin` | 设置管理员 | 管理员 |
 | DELETE | `/api/admin/users/{id}` | 删除用户 | 管理员 |
@@ -431,6 +440,12 @@ foot_print/
 | 方法 | 路径 | 说明 | 认证 |
 |------|------|------|------|
 | GET | `/api/health` | 返回 `{"status":"ok","service":"footprint-api"}`，供启动脚本与部署脚本探活 | - |
+
+### 行政区边界 `/api/geo`
+
+| 方法 | 路径 | 说明 | 认证 |
+|------|------|------|------|
+| GET | `/api/geo/{adcode}` | 行政区 GeoJSON（`100000` 全国、`510000` 四川…）。服务端代理 DataV 并缓存，浏览器缓存 7 天 | - |
 
 ---
 
