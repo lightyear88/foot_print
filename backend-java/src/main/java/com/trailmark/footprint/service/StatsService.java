@@ -17,6 +17,7 @@ import com.trailmark.footprint.mapper.RegionMapper;
 import com.trailmark.footprint.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.Comparator;
 import java.util.HashMap;
@@ -125,8 +126,29 @@ public class StatsService {
                 nullToZero(userMapper.selectCount(Wrappers.<User>lambdaQuery().eq(User::getIsActive, true))),
                 nullToZero(markerMapper.selectCount(null)),
                 nullToZero(photoMapper.selectCount(null)),
-                nullToZero(regionMapper.selectCount(null))
+                countCoveredRegions()
         );
+    }
+
+    /**
+     * 覆盖行政区数：省 + 省/市 去重后的数量。
+     *
+     * <p>不要用 {@code regions} 表的行数：地图着色是按标记点实时计算的，
+     * 这张表一直为空，KPI 会永远显示 0。
+     */
+    private long countCoveredRegions() {
+        Set<String> areas = new HashSet<>();
+        for (Marker marker : markerMapper.selectList(null)) {
+            String province = marker.getProvince();
+            String city = marker.getCity();
+            if (StringUtils.hasText(province)) {
+                areas.add(province);
+                if (StringUtils.hasText(city)) {
+                    areas.add(province + "/" + city);
+                }
+            }
+        }
+        return areas.size();
     }
 
     private long countPhotos(Long userId, List<Marker> markers) {

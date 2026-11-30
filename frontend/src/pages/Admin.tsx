@@ -143,7 +143,7 @@ export default function Admin() {
   return <PageShell icon={<Shield className="w-5 h-5" />} title="系统管理" description="查看系统使用情况，管理用户与访问权限" actions={<span className="fp-badge"><Shield className="w-3 h-3" />管理员工作区</span>}>
     <div className="space-y-6">
       {statsError ? <div className="fp-card"><ErrorState title="系统概览加载失败" onRetry={loadStats} /></div> : <div className="grid grid-cols-2 md:grid-cols-5 gap-3">{[
-        { label: '总用户', value: stats?.total_users }, { label: '活跃用户', value: stats?.active_users }, { label: '总标记', value: stats?.total_markers }, { label: '总照片', value: stats?.total_photos }, { label: '总足迹', value: stats?.total_regions },
+        { label: '总用户', value: stats?.total_users }, { label: '活跃用户', value: stats?.active_users }, { label: '总标记', value: stats?.total_markers }, { label: '总照片', value: stats?.total_photos }, { label: '覆盖行政区', value: stats?.total_regions },
       ].map((item, i) => <div key={item.label} className="fp-card fp-item-in p-4" style={{ ['--i' as string]: i }}><p className="text-xs text-slate-500 mb-4">{item.label}</p>{stats ? <div className="fp-metric">{item.value}</div> : <div className="fp-skeleton w-12 h-8" aria-label="加载中" />}</div>)}</div>}
       <section className="fp-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 p-5 border-b border-slate-100">
