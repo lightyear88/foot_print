@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     履痕 TrailMark —— Java 后端启动脚本
 
@@ -231,8 +231,8 @@ switch ($Mode) {
     }
 
     'build' {
-        Write-Host '[build] mvn clean package -DskipTests' -ForegroundColor Green
-        & $Mvn -B clean package -DskipTests
+        Write-Host '[build] mvn clean package -DskipTests -Prelease' -ForegroundColor Green
+        & $Mvn -B clean package -DskipTests -Prelease
         if ($LASTEXITCODE -ne 0) { throw '打包失败' }
         Write-Host ''
         Write-Host "  产物: $ScriptDir\target\footprint-backend.jar" -ForegroundColor Green
@@ -241,7 +241,7 @@ switch ($Mode) {
     'prod' {
         if (-not (Resolve-DbPassword)) { Show-UsageHint }
         Write-Host '[1/2] 打包...' -ForegroundColor Green
-        & $Mvn -B clean package -DskipTests
+        & $Mvn -B clean package -DskipTests -Prelease
         if ($LASTEXITCODE -ne 0) { throw '打包失败' }
 
         Write-Host '[2/2] 启动...' -ForegroundColor Green

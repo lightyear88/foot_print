@@ -124,4 +124,26 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            生产打包：排除 application-local.yml。
+            该文件只在开发机存在（gitignore），里面是本机数据库密码；
+            如果被打进 jar，会覆盖服务器上的 DB_USERNAME / DB_PASSWORD 环境变量，
+            导致线上用 root 连库。发布必须用  -Prelease  打包。
+        -->
+        <profile>
+            <id>release</id>
+            <build>
+                <resources>
+                    <resource>
+                        <directory>src/main/resources</directory>
+                        <excludes>
+                            <exclude>application-local.yml</exclude>
+                        </excludes>
+                    </resource>
+                </resources>
+            </build>
+        </profile>
+    </profiles>
 </project>
