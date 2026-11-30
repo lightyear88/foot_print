@@ -13,6 +13,18 @@
 
 ## [Unreleased]
 
+### 修复
+
+- **生产 jar 会把开发机的 `application-local.yml` 打进去**，导致线上读取本机数据库密码、
+  用 `root` 连库失败。新增 `-Prelease` 打包配置，发布包不再包含本地配置文件。
+- `deploy/release.sh` 安装 nginx / systemd 配置时用错函数参数，导致配置没有真正落盘。
+
+### 工程
+
+- `deploy/release.sh`：发布目录对 nginx 可读，首次部署时能正确处理空的 `current` 目录。
+- `deploy/server-bootstrap.sh`：补写 `SPRING_DATASOURCE_*`，`releases/` 权限改为可穿越。
+- 发布流程固定用 `-Prelease` 打包，文档与 `run.ps1` 同步。
+
 ### 计划
 
 - 补齐 `operation_logs` 写入逻辑（AOP 切面）
@@ -75,6 +87,9 @@
 
 - 首次部署到阿里云 Ubuntu 24.04：OpenJDK 21 + MySQL 8 + nginx（8080 反代）+ systemd，
   与同机诗词应用完全隔离（独立用户、独立库、独立端口、独立站点配置）。
+- 迁移开发机数据到线上：62 条足迹、1 张照片、1 个账号、4 项系统配置；配置高德 Key 后
+  地点搜索恢复可用。
+- 服务器侧脚本：一次性初始化、原子切换发布目录、健康检查失败自动回滚。
 
 ## [0.1.0] - 2026-10-04
 

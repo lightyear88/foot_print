@@ -71,9 +71,15 @@ fi
 [ -d "$TARGET/frontend" ] || die "缺少 frontend/（前端构建产物）"
 chown -R "$APP_USER:$APP_USER" "$TARGET"
 
+# nginx 以 www-data 身份读取前端产物，releases 这一层必须可穿越
+chmod 0755 "$RELEASES" "$TARGET"
+if [ -d "$TARGET/frontend" ]; then
+    chmod -R a+rX "$TARGET/frontend"
+fi
+
 # ---------- 首次补齐配置 ----------
 install_conf() {
-    local src="$WORK/deploy" dest="$1"
+    local src="$1" dest="$2"
     [ -f "$src" ] || return 0
     if [ -f "$dest" ] && cmp -s "$src" "$dest"; then
         echo "unchanged: $dest"
@@ -110,6 +116,15 @@ fi
 systemctl enable "$SITE_NAME" >/dev/null 2>&1 || true
 
 # ---------- 切换符号链接（原子） ----------
+# 首次部署时 bootstrap 会建一个空的 current 目录；换成符号链接前先移开
+if [ -d "$CURRENT" ] && [ ! -L "$CURRENT" ]; then
+    if rmdir "$CURRENT" 2>/dev/null; then
+        echo "removed empty bootstrap dir: $CURRENT"
+    else
+        die "$CURRENT 是非空的真实目录，请先备份并移走，再重新发布"
+    fi
+fi
+
 PREV="$(readlink -f "$CURRENT" 2>/dev/null || true)"
 if [ -n "$PREV" ] && [ -d "$PREV" ]; then
     ln -sfn "$PREV" "$CURRENT.previous"

@@ -369,12 +369,12 @@ foot_print/
 
 | 方法 | 路径 | 说明 | 认证 |
 |------|------|------|------|
-| GET | `/api/markers` | 获取所有标记点 | JWT |
+| GET | `/api/markers` | 分页获取标记点，返回 `{items, total}` | JWT |
 | POST | `/api/markers` | 创建标记点 | JWT |
 | GET | `/api/markers/{id}` | 获取单个 | JWT |
 | PUT | `/api/markers/{id}` | 更新标记点 | JWT |
 | DELETE | `/api/markers/{id}` | 删除标记点 | JWT |
-| POST | `/api/markers/search` | 搜索标记点 | JWT |
+| POST | `/api/markers/search` | 按关键词搜索标记点，返回 `{items, total}` | JWT |
 
 ### 行政区 `/api/regions`
 
@@ -399,7 +399,7 @@ foot_print/
 
 | 方法 | 路径 | 说明 | 认证 |
 |------|------|------|------|
-| GET | `/api/search/places?q=` | 高德 POI 搜索（含省/市/坐标）；未配置 Key 时返回 503 | - |
+| GET | `/api/search/places?q=` | 高德 POI 搜索，返回 `{items:[{name,display,lat,lng,province,city,category,confidence}]}`；未配置 Key 时返回 503 | - |
 
 ### 统计 `/api/stats`
 

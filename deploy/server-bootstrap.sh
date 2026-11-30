@@ -28,7 +28,7 @@ fi
 
 install -d -m 0755 -o "$APP_USER" -g "$APP_USER" "$APP_ROOT"
 install -d -m 0750 -o "$APP_USER" -g "$APP_USER" "$APP_ROOT/current"
-install -d -m 0750 -o "$APP_USER" -g "$APP_USER" "$APP_ROOT/releases"
+install -d -m 0755 -o "$APP_USER" -g "$APP_USER" "$APP_ROOT/releases"
 install -d -m 0750 -o "$APP_USER" -g "$APP_USER" "$APP_ROOT/uploads"
 install -d -m 0750 -o "$APP_USER" -g "$APP_USER" "$APP_ROOT/uploads/photos"
 install -d -m 0750 -o "$APP_USER" -g "$APP_USER" "$APP_ROOT/logs"
@@ -71,6 +71,14 @@ echo "database $DB_NAME ready for $DB_USER@127.0.0.1"
 log "环境变量文件 $ENV_FILE"
 if [ -f "$ENV_FILE" ]; then
     echo "already exists, left untouched"
+    # 补齐旧版本可能缺少的键（幂等）
+    if ! grep -q '^SPRING_DATASOURCE_USERNAME=' "$ENV_FILE"; then
+        {
+            echo "SPRING_DATASOURCE_USERNAME=$DB_USER"
+            echo "SPRING_DATASOURCE_PASSWORD=$DB_PASS"
+        } >> "$ENV_FILE"
+        echo "appended SPRING_DATASOURCE_* keys"
+    fi
 else
     SECRET="$(openssl rand -base64 48 | tr -d '\n')"
     cat > "$ENV_FILE" <<EOF
@@ -78,6 +86,9 @@ else
 SERVER_PORT=8000
 DB_USERNAME=$DB_USER
 DB_PASSWORD=$DB_PASS
+# Spring 自己的环境变量优先级最高，即使配置文件里有同名项也会被覆盖
+SPRING_DATASOURCE_USERNAME=$DB_USER
+SPRING_DATASOURCE_PASSWORD=$DB_PASS
 SECRET_KEY=$SECRET
 # 高德 Web 服务 Key；留空则地点搜索接口返回 503，其余功能正常
 AMAP_KEY=

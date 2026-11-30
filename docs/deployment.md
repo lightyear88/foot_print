@@ -75,6 +75,38 @@ bash server-bootstrap.sh
 
 `server-bootstrap.sh` 是幂等的：已存在的用户 / 库 / 环境变量文件不会覆盖。
 
+> ⚠️ `sql/01_schema.sql` 开头会 `DROP TABLE`，**上线后不要再跑它**，
+> 否则会清空线上数据。它只在第一次建库时用。
+
+### 4.1 迁移开发机数据（首次上线时做过一次）
+
+```powershell
+# 本机导出（数据 only，不动服务器表结构）
+$env:MYSQL_PWD = "<本机 MySQL 密码>"
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" -u root `
+  --single-transaction --no-create-info --complete-insert --skip-triggers `
+  --default-character-set=utf8mb4 footprint > footprint-data.sql
+$env:MYSQL_PWD = $null
+scp footprint-data.sql root@47.119.35.43:/root/
+scp backend-java\uploads\photos\* root@47.119.35.43:/root/photos/
+```
+
+```bash
+# 服务器：停服 → 清空六张表 → 导入 → 放回照片 → 启动
+systemctl stop trailmark
+mysql footprint <<'SQL'
+SET FOREIGN_KEY_CHECKS=0;
+TRUNCATE photos; TRUNCATE operation_logs; TRUNCATE markers;
+TRUNCATE regions; TRUNCATE system_config; TRUNCATE users;
+SET FOREIGN_KEY_CHECKS=1;
+SQL
+mysql --default-character-set=utf8mb4 footprint < /root/footprint-data.sql
+install -m 0640 -o trailmark -g trailmark /root/photos/* /opt/trailmark/uploads/photos/
+systemctl start trailmark
+```
+
+导完后核对：`SELECT COUNT(*) FROM footprint.markers;` 应与本机一致（首次迁移为 62 条）。
+
 **内存约束**（机器只有 1.7 GB）：
 
 - MySQL：`innodb_buffer_pool_size=128M`、`performance_schema=OFF`、`mysqlx=OFF`
@@ -94,9 +126,9 @@ cd E:\wb\task\foot_print
 # 版本号与更新日志
 powershell -File scripts\release.ps1 -Version 0.2.0 -Tag
 
-# 构建
+# 构建（必须带 -Prelease：排除开发机的 application-local.yml，避免线上用本机库密码）
 cd frontend; npm run build; cd ..
-& 'E:\maven\apache-maven-3.9.11\bin\mvn.cmd' -B -q -f backend-java\pom.xml clean package -DskipTests
+& 'E:\maven\apache-maven-3.9.11\bin\mvn.cmd' -B -q -f backend-java\pom.xml clean package -DskipTests -Prelease
 
 # 组装发布包
 $stage = 'E:\tmp\trailmark-release'
